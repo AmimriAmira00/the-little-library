@@ -17,10 +17,22 @@ export function PUT(request: Request, { params }: BookRouteContext) {
   );
 }
 
-/** DELETE /api/books/:id */
-export function DELETE(_request: Request, { params }: BookRouteContext) {
+/** DELETE /api/books/:id — requires confirmation when the book has a notebook. */
+export function DELETE(request: Request, { params }: BookRouteContext) {
   return handleRoute(async () => {
-    await bookService.remove((await params).id);
+    const url = new URL(request.url);
+    let bodyConfirm = false;
+    const text = await request.text();
+    if (text.trim()) {
+      try {
+        const parsed = JSON.parse(text) as { confirm_notebook_deletion?: unknown };
+        bodyConfirm = parsed.confirm_notebook_deletion === true;
+      } catch {
+        bodyConfirm = false;
+      }
+    }
+    const queryConfirm = url.searchParams.get('confirm_notebook_deletion') === 'true';
+    await bookService.remove((await params).id, bodyConfirm || queryConfirm);
     return new Response(null, { status: 204 });
   });
 }

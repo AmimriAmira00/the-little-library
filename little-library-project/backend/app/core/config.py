@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     api_prefix: str = "/api"
     max_cover_bytes: int = 2 * 1024 * 1024
     google_books_api_key: str = ""
+    max_attachment_bytes: int = 10 * 1024 * 1024
+    notebook_storage_dir: Path = REPO_ROOT / "data" / "notebook-uploads"
 
     @field_validator("database_url")
     @classmethod

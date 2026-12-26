@@ -15,7 +15,7 @@ export interface UseBooksResult {
   adoptBook: (book: Book) => void;
   updateBook: (id: string, input: BookInput) => Promise<Book>;
   changeStatus: (id: string, status: ReadingStatus) => Promise<Book>;
-  deleteBook: (id: string) => Promise<void>;
+  deleteBook: (id: string, confirmNotebookDeletion?: boolean) => Promise<void>;
 }
 
 /**
@@ -78,8 +78,8 @@ export function useBooks(): UseBooksResult {
     [replaceBook],
   );
 
-  const deleteBook = useCallback(async (id: string) => {
-    await booksApi.remove(id);
+  const deleteBook = useCallback(async (id: string, confirmNotebookDeletion = false) => {
+    await booksApi.remove(id, confirmNotebookDeletion);
     setBooks((current) => current.filter((item) => item.id !== id));
   }, []);
 

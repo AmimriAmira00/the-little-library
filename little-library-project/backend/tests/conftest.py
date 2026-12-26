@@ -7,6 +7,7 @@ migrations at the start of every run.
 """
 
 import os
+import shutil
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -34,6 +35,8 @@ TEST_URL = _resolve_test_url()
 
 # Must be set before the application (and its engine) is imported anywhere.
 os.environ["DATABASE_URL"] = TEST_URL.render_as_string(hide_password=False)
+TEST_STORAGE = BACKEND_DIR / ".test-notebook-uploads"
+os.environ["NOTEBOOK_STORAGE_DIR"] = str(TEST_STORAGE)
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -68,7 +71,8 @@ def _empty_tables(_database: None) -> None:
     from app.database.session import engine
 
     with engine.begin() as connection:
-        connection.execute(text("TRUNCATE TABLE books, cover_images"))
+        connection.execute(text("TRUNCATE TABLE books, cover_images, notebook_entries, notebook_attachments"))
+    shutil.rmtree(TEST_STORAGE, ignore_errors=True)
 
 
 @pytest.fixture()

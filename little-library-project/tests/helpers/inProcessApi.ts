@@ -7,6 +7,12 @@ import * as booksRoute from '@/app/api/books/route';
 import * as healthRoute from '@/app/api/health/route';
 import * as coverRoute from '@/app/api/uploads/covers/[id]/route';
 import * as coversRoute from '@/app/api/uploads/covers/route';
+import * as notebookRoute from '@/app/api/books/[id]/notebook/route';
+import * as notebookSummaryRoute from '@/app/api/books/[id]/notebook/summary/route';
+import * as notebookEntryRoute from '@/app/api/books/[id]/notebook/[entryId]/route';
+import * as notebookAttachmentRoute from '@/app/api/books/[id]/notebook/[entryId]/attachments/route';
+import * as notebookAttachmentItemRoute from '@/app/api/books/[id]/notebook/[entryId]/attachments/[attachmentId]/route';
+import * as notebookUploadRoute from '@/app/api/uploads/notebook/[attachmentId]/route';
 
 const ORIGIN = 'http://library.test';
 
@@ -53,11 +59,39 @@ export async function callApi(method: string, path: string, body?: unknown): Pro
     if (rest.length === 2 && rest[1] === 'status' && method === 'PATCH') {
       return statusRoute.PATCH(request, context(rest[0]));
     }
+    if (rest.length >= 2 && rest[1] === 'notebook') {
+      const bookContext = (entryId = '', attachmentId = '') => ({
+        params: Promise.resolve({ id: rest[0], entryId, attachmentId }),
+      });
+      if (rest.length === 2) {
+        if (method === 'GET') return notebookRoute.GET(request, bookContext());
+        if (method === 'POST') return notebookRoute.POST(request, bookContext());
+      }
+      if (rest.length === 3 && rest[2] === 'summary' && method === 'GET') {
+        return notebookSummaryRoute.GET(request, bookContext());
+      }
+      if (rest.length === 3) {
+        if (method === 'GET') return notebookEntryRoute.GET(request, bookContext(rest[2]));
+        if (method === 'PUT') return notebookEntryRoute.PUT(request, bookContext(rest[2]));
+        if (method === 'DELETE') return notebookEntryRoute.DELETE(request, bookContext(rest[2]));
+      }
+      if (rest.length === 4 && rest[3] === 'attachments' && method === 'POST') {
+        return notebookAttachmentRoute.POST(request, bookContext(rest[2]));
+      }
+      if (rest.length === 5 && rest[3] === 'attachments' && method === 'DELETE') {
+        return notebookAttachmentItemRoute.DELETE(request, bookContext(rest[2], rest[4]));
+      }
+    }
   }
 
-  if (resource === 'uploads' && rest[0] === 'covers') {
-    if (rest.length === 1 && method === 'POST') return coversRoute.POST(request);
-    if (rest.length === 2 && method === 'GET') return coverRoute.GET(request, context(rest[1]));
+  if (resource === 'uploads') {
+    if (rest[0] === 'covers') {
+      if (rest.length === 1 && method === 'POST') return coversRoute.POST(request);
+      if (rest.length === 2 && method === 'GET') return coverRoute.GET(request, context(rest[1]));
+    }
+    if (rest[0] === 'notebook' && rest.length === 2 && method === 'GET') {
+      return notebookUploadRoute.GET(request, { params: Promise.resolve({ attachmentId: rest[1] }) });
+    }
   }
 
   return notFound();

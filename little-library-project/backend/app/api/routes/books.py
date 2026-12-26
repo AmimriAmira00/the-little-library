@@ -2,10 +2,11 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Body, Depends, Query, Response, status
 
 from app.api.deps import get_book_service
 from app.schemas.book import BookList, BookRead, BookWrite, ReadingStatus, ReadingStatusUpdate
+from app.schemas.notebook import NotebookDeletionConfirm
 from app.services.book_service import BookService
 
 router = APIRouter(prefix="/books", tags=["books"])
@@ -55,6 +56,12 @@ def change_reading_status(
 
 
 @router.delete("/{book_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_book(book_id: uuid.UUID, service: BookService = Depends(get_book_service)) -> Response:
-    service.delete_book(book_id)
+def delete_book(
+    book_id: uuid.UUID,
+    payload: NotebookDeletionConfirm | None = Body(default=None),
+    confirm_notebook_deletion: bool = Query(default=False),
+    service: BookService = Depends(get_book_service),
+) -> Response:
+    confirmed = confirm_notebook_deletion or (payload is not None and payload.confirm_notebook_deletion)
+    service.delete_book(book_id, confirm_notebook_deletion=confirmed)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

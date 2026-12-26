@@ -3,6 +3,7 @@ import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { AddBookForm } from '../components/book/AddBookForm';
 import { BookDetail } from '../components/book/BookDetail';
 import { DeleteConfirmation } from '../components/book/DeleteConfirmation';
+import { BookNotebook } from '../components/notebook/BookNotebook';
 import { LibrarianDesk } from '../components/librarian/LibrarianDesk';
 import { BookcaseFrame } from '../components/library/BookcaseFrame';
 import { Bookshelf } from '../components/library/Bookshelf';
@@ -13,7 +14,9 @@ import { LoadingState } from '../components/ui/LoadingState';
 import { countBooks, shelfTitle } from '../features/books/shelves';
 import { useBooks } from '../hooks/useBooks';
 import { booksApi } from '../services/booksApi';
+import { notebookApi } from '../services/notebookApi';
 import type { Book, BookInput, ReadingStatus } from '../types/book';
+import type { NotebookSummary } from '../types/notebook';
 
 type FormState = { mode: 'add' } | { mode: 'edit'; book: Book };
 
@@ -52,6 +55,9 @@ export function LibraryPage() {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [formState, setFormState] = useState<FormState | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Book | null>(null);
+  const [notebookBook, setNotebookBook] = useState<Book | null>(null);
+  const [notebookSummary, setNotebookSummary] = useState<NotebookSummary | null>(null);
+  const [notebookVersion, setNotebookVersion] = useState(0);
   const [isLibrarianOpen, setIsLibrarianOpen] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -82,6 +88,38 @@ export function LibraryPage() {
 
   const handleCloseDetail = useCallback(() => setSelection(null), []);
 
+  // The notebook count on the detail card and the warning on book deletion.
+  useEffect(() => {
+    const bookId = selectedBook?.id ?? deleteTarget?.id;
+    if (!bookId) {
+      setNotebookSummary(null);
+      return undefined;
+    }
+    let cancelled = false;
+    notebookApi
+      .summary(bookId)
+      .then((summary) => {
+        if (!cancelled) setNotebookSummary(summary);
+      })
+      .catch(() => {
+        if (!cancelled) setNotebookSummary(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedBook?.id, deleteTarget?.id, notebookVersion]);
+
+  const handleNotebookChanged = useCallback(() => setNotebookVersion((current) => current + 1), []);
+
+  const handleConfirmDelete = async (confirmNotebookDeletion: boolean) => {
+    if (!deleteTarget) return;
+    await deleteBook(deleteTarget.id, confirmNotebookDeletion);
+    announce(`“${deleteTarget.title}” was removed from the library.`);
+    setDeleteTarget(null);
+    setSelection(null);
+    setNotebookBook(null);
+  };
+
   const openAddForm = useCallback(() => {
     setIsLibrarianOpen(false);
     setFormState({ mode: 'add' });
@@ -110,14 +148,6 @@ export function LibraryPage() {
     },
     [changeStatus],
   );
-
-  const handleConfirmDelete = async () => {
-    if (!deleteTarget) return;
-    await deleteBook(deleteTarget.id);
-    announce(`“${deleteTarget.title}” was removed from the library.`);
-    setDeleteTarget(null);
-    setSelection(null);
-  };
 
   // Animate a librarian-imported volume from her desk onto its new shelf.
   useEffect(() => {
@@ -209,10 +239,23 @@ export function LibraryPage() {
           origin={selection?.origin ?? null}
           onClose={handleCloseDetail}
           onEdit={(book) => setFormState({ mode: 'edit', book })}
+          onOpenNotebook={setNotebookBook}
           onDelete={setDeleteTarget}
           onChangeStatus={handleChangeStatus}
+          notebookSummary={notebookSummary}
         />
       )}
+
+      <AnimatePresence>
+        {notebookBook && (
+          <BookNotebook
+            key={notebookBook.id}
+            book={notebookBook}
+            onClose={() => setNotebookBook(null)}
+            onNotebookChanged={handleNotebookChanged}
+          />
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {formState && (
@@ -230,6 +273,7 @@ export function LibraryPage() {
           <DeleteConfirmation
             key={deleteTarget.id}
             book={deleteTarget}
+            notebookSummary={notebookSummary}
             onConfirm={handleConfirmDelete}
             onCancel={() => setDeleteTarget(null)}
           />

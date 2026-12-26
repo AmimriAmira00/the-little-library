@@ -8,8 +8,10 @@ import {
 } from '@frontend/features/books/bookValidation';
 import type { Book, BookInput, BookListResponse, ReadingStatus } from '@frontend/types/book';
 import { coverService } from '@/server/covers/cover.service';
-import { NotFoundError, ValidationError } from '@/server/http/errors';
+import { NotFoundError, NotebookDeletionRequiredError, ValidationError } from '@/server/http/errors';
 import { isUuid } from '@/server/http/route';
+import { notebookRepository } from '@/server/notebook/notebook.repository';
+import { attachmentStorage } from '@/server/storage/storage';
 import { bookRepository, type BookRow, type BookValues } from './book.repository';
 
 function toBook(row: BookRow): Book {
@@ -143,9 +145,25 @@ export const bookService = {
     return toBook(row);
   },
 
-  async remove(id: string): Promise<void> {
-    const row = await bookRepository.remove(parseBookId(id));
+  async remove(id: string, confirmNotebookDeletion = false): Promise<void> {
+    const bookId = parseBookId(id);
+    const existing = await bookRepository.findById(bookId);
+    if (!existing) throw new NotFoundError();
+    const summary = await notebookRepository.summary(bookId);
+    if (summary.entries > 0 && !confirmNotebookDeletion) {
+      throw new NotebookDeletionRequiredError(summary.entries, summary.attachments);
+    }
+    // Collect storage keys before the database cascades the notebook rows.
+    const keys = (await notebookRepository.attachmentsForBook(bookId)).map((item) => item.storageKey);
+    const row = await bookRepository.remove(bookId);
     if (!row) throw new NotFoundError();
     await coverService.removeIfUnused(row.coverImageUrl);
+    for (const key of keys) {
+      try {
+        await attachmentStorage.delete(key);
+      } catch (error) {
+        console.error(`[notebook] Could not remove attachment file ${key}`, error);
+      }
+    }
   },
 };

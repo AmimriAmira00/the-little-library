@@ -17,8 +17,10 @@ export interface BookDetailProps {
   origin: DOMRect | null;
   onClose: () => void;
   onEdit: (book: Book) => void;
+  onOpenNotebook: (book: Book) => void;
   onDelete: (book: Book) => void;
   onChangeStatus: (book: Book, status: ReadingStatus) => Promise<void>;
+  notebookSummary?: { entries: number; attachments: number } | null;
 }
 
 /** Position of the book relative to its resting place in the detail view. */
@@ -51,7 +53,16 @@ function flightFromShelf(spine: DOMRect, home: DOMRect): Flight {
  * its front cover, can be turned around to read the back, and flies back to
  * wherever it now belongs when the reader returns to the shelves.
  */
-export function BookDetail({ book, origin, onClose, onEdit, onDelete, onChangeStatus }: BookDetailProps) {
+export function BookDetail({
+  book,
+  origin,
+  onClose,
+  onEdit,
+  onOpenNotebook,
+  onDelete,
+  onChangeStatus,
+  notebookSummary,
+}: BookDetailProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
   const closingRef = useRef(false);
@@ -243,6 +254,12 @@ export function BookDetail({ book, origin, onClose, onEdit, onDelete, onChangeSt
           </p>
 
           <div className="catalogue-card__actions">
+            <button type="button" className="btn btn--brass" onClick={() => onOpenNotebook(book)}>
+              Open notebook
+              {notebookSummary && notebookSummary.entries > 0
+                ? ` (${notebookSummary.entries})`
+                : ''}
+            </button>
             <button type="button" className="btn btn--ink" onClick={() => onEdit(book)}>
               Edit details
             </button>

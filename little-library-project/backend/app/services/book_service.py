@@ -1,19 +1,32 @@
 """Business logic for the catalogue. Routes call this; it calls the repositories."""
 
+import logging
 import uuid
 
-from app.core.errors import NotFoundError
+from app.core.errors import NotFoundError, NotebookDeletionRequiredError
 from app.core.normalize import identity_key
 from app.models.book import Book
 from app.repositories.book_repository import BookRepository
+from app.repositories.notebook_repository import NotebookRepository
 from app.schemas.book import BookWrite, ReadingStatus
 from app.services.cover_service import CoverService
+from app.storage.local import AttachmentStorage
+
+logger = logging.getLogger("little_library")
 
 
 class BookService:
-    def __init__(self, books: BookRepository, covers: CoverService) -> None:
+    def __init__(
+        self,
+        books: BookRepository,
+        covers: CoverService,
+        notebook: NotebookRepository | None = None,
+        storage: AttachmentStorage | None = None,
+    ) -> None:
         self.books = books
         self.covers = covers
+        self.notebook = notebook
+        self.storage = storage
 
     def list_books(self, status: ReadingStatus | None = None) -> list[Book]:
         return self.books.find_all(status.value if status else None)
@@ -70,8 +83,21 @@ class BookService:
         book.reading_status = status.value
         return self.books.save(book)
 
-    def delete_book(self, book_id: uuid.UUID) -> None:
+    def delete_book(self, book_id: uuid.UUID, confirm_notebook_deletion: bool = False) -> None:
         book = self.get_book(book_id)
         cover_url = book.cover_image_url
+        storage_keys: list[str] = []
+        if self.notebook is not None:
+            entry_count, attachment_count = self.notebook.summary(book_id)
+            if entry_count > 0 and not confirm_notebook_deletion:
+                raise NotebookDeletionRequiredError(entry_count, attachment_count)
+            # Collect storage keys before the DB transaction cascades the rows.
+            storage_keys = [item.storage_key for item in self.notebook.list_attachments(book_id)]
         self.books.delete(book)
         self.covers.remove_if_unused(cover_url)
+        if self.storage is not None:
+            for key in storage_keys:
+                try:
+                    self.storage.delete(key)
+                except Exception:
+                    logger.warning("Could not remove notebook attachment file %s", key, exc_info=True)

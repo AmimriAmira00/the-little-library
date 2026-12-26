@@ -28,11 +28,14 @@ export async function handleRoute(handler: () => Promise<Response>): Promise<Res
   } catch (error) {
     if (error instanceof AppError) {
       const duplicate = 'duplicate' in error ? (error as { duplicate?: unknown }).duplicate : undefined;
+      const notebookSummary =
+        'notebookSummary' in error ? (error as { notebookSummary?: unknown }).notebookSummary : undefined;
       return json(
         {
           detail: error.message,
           ...(error.errors ? { errors: error.errors } : {}),
           ...(duplicate ? { duplicate } : {}),
+          ...(notebookSummary ? { notebook_summary: notebookSummary } : {}),
         },
         error.status,
       );

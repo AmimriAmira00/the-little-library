@@ -40,6 +40,16 @@ class NotFoundError(AppError):
         super().__init__(detail, 404)
 
 
+class NotebookDeletionRequiredError(AppError):
+    """Deleting a book with notebook content requires explicit confirmation."""
+
+    def __init__(self, entries: int, attachments: int) -> None:
+        super().__init__(
+            "This book has a notebook. Confirm that its notes and attachments will also be removed.", 409
+        )
+        self.notebook_summary = {"entries": entries, "attachments": attachments}
+
+
 def _field_name(location: tuple[Any, ...]) -> str:
     parts = [str(part) for part in location if part not in ("body", "query", "path")]
     return ".".join(parts) or "body"
@@ -74,6 +84,9 @@ def register_exception_handlers(app: FastAPI) -> None:
             from app.schemas.book import BookRead
 
             content["duplicate"] = BookRead.model_validate(duplicate).model_dump(mode="json")
+        summary = getattr(exc, "notebook_summary", None)
+        if summary is not None:
+            content["notebook_summary"] = summary
         return JSONResponse(status_code=exc.status_code, content=content)
 
     @app.exception_handler(RequestValidationError)

@@ -315,7 +315,19 @@ export function useLibrarian({
     } catch (reason) {
       if (ticket !== generation.current) return;
       setIsBusy(false);
-      showError(describeError(reason));
+      if (reason instanceof ApiError && reason.status === 409) {
+        const summary = (reason.payload as { notebook_summary?: { entries: number; attachments: number } })
+          ?.notebook_summary;
+        showError(
+          summary
+            ? `“${target.title}” has a notebook with ${summary.entries} ${
+                summary.entries === 1 ? 'entry' : 'entries'
+              } and ${summary.attachments} ${summary.attachments === 1 ? 'file' : 'files'}. Open the book and use “Remove from library” to confirm deleting its notebook too.`
+            : describeError(reason),
+        );
+      } else {
+        showError(describeError(reason));
+      }
     }
   }, [isBusy, onDeleteBook, pulseMood, say, setConversationPhase, showError]);
 

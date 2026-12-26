@@ -74,3 +74,55 @@ export const coverImages = pgTable('cover_images', {
   data: bytea('data').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Personal notebook entries: one journal per book. */
+export const notebookEntries = pgTable(
+  'notebook_entries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bookId: uuid('book_id')
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    title: varchar('title', { length: 200 }).notNull(),
+    content: text('content'),
+    entryType: varchar('entry_type', { length: 24 }).notNull().default('note'),
+    language: varchar('language', { length: 64 }),
+    category: varchar('category', { length: 80 }),
+    tags: jsonb('tags').$type<string[] | null>(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      'ck_notebook_entry_type',
+      sql`${table.entryType} in ('note', 'quote', 'idea', 'code', 'image', 'attachment')`,
+    ),
+    check('ck_notebook_entry_title_not_blank', sql`char_length(btrim(${table.title})) > 0`),
+    index('ix_notebook_entries_book_id').on(table.bookId),
+    index('ix_notebook_entries_book_type').on(table.bookId, table.entryType),
+  ],
+);
+
+/** Original uploaded files belonging to notebook entries. */
+export const notebookAttachments = pgTable(
+  'notebook_attachments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    entryId: uuid('entry_id')
+      .notNull()
+      .references(() => notebookEntries.id, { onDelete: 'cascade' }),
+    bookId: uuid('book_id')
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    filename: varchar('filename', { length: 255 }).notNull(),
+    contentType: varchar('content_type', { length: 100 }).notNull(),
+    byteSize: integer('byte_size').notNull(),
+    /** Path relative to the configured storage root, managed by AttachmentStorage. */
+    storageKey: varchar('storage_key', { length: 512 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('ix_notebook_attachments_entry_id').on(table.entryId),
+    index('ix_notebook_attachments_book_id').on(table.bookId),
+  ],
+);

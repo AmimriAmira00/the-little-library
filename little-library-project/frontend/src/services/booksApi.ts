@@ -26,8 +26,9 @@ export const booksApi = {
     });
   },
 
-  remove(id: string): Promise<void> {
-    return request<void>(`/books/${id}`, { method: 'DELETE' });
+  remove(id: string, confirmNotebookDeletion = false): Promise<void> {
+    const suffix = confirmNotebookDeletion ? '?confirm_notebook_deletion=true' : '';
+    return request<void>(`/books/${id}${suffix}`, { method: 'DELETE' });
   },
 
   uploadCover(file: File): Promise<CoverUploadResponse> {

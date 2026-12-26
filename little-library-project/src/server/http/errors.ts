@@ -26,3 +26,13 @@ export class ValidationError extends AppError {
     this.name = 'ValidationError';
   }
 }
+
+export class NotebookDeletionRequiredError extends AppError {
+  readonly notebookSummary: { entries: number; attachments: number };
+
+  constructor(entries: number, attachments: number) {
+    super('This book has a notebook. Confirm that its notes and attachments will also be removed.', 409);
+    this.name = 'NotebookDeletionRequiredError';
+    this.notebookSummary = { entries, attachments };
+  }
+}

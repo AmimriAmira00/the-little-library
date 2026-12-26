@@ -70,6 +70,7 @@ interface FakeApiOptions {
   catalogFailures?: number;
   importFailures?: number;
   duplicateBook?: Book;
+  notebookSummary?: { entries: number; attachments: number };
 }
 
 function installFakeApi(initialBooks: Book[], options: FakeApiOptions = {}) {
@@ -95,6 +96,7 @@ function installFakeApi(initialBooks: Book[], options: FakeApiOptions = {}) {
 
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input);
+    const pathname = path.split('?')[0];
     const method = (init?.method ?? 'GET').toUpperCase();
     const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : undefined;
     calls.push({ method, path, body });
@@ -167,11 +169,24 @@ function installFakeApi(initialBooks: Book[], options: FakeApiOptions = {}) {
       return reply(200, { items: matches, total: matches.length });
     }
 
-    const match = /^\/api\/books\/([^/]+)(\/status)?$/.exec(path);
+    const summaryMatch = /^\/api\/books\/([^/]+)\/notebook\/summary$/.exec(pathname);
+    if (summaryMatch && method === 'GET') {
+      return reply(200, options.notebookSummary ?? { entries: 0, attachments: 0 });
+    }
+
+    const match = /^\/api\/books\/([^/]+)(\/status)?$/.exec(pathname);
     const existing = match ? books.find((book) => book.id === match[1]) : undefined;
     if (!match || !existing) return reply(404, { detail: 'That book is not in the library.' });
 
     if (method === 'DELETE') {
+      const confirmed = new URLSearchParams(path.split('?')[1]).get('confirm_notebook_deletion') === 'true';
+      const summary = options.notebookSummary ?? { entries: 0, attachments: 0 };
+      if (summary.entries > 0 && !confirmed) {
+        return reply(409, {
+          detail: 'This book has a notebook. Confirm that its notes and attachments will also be removed.',
+          notebook_summary: summary,
+        });
+      }
       books = books.filter((book) => book.id !== existing.id);
       return new Response(null, { status: 204 });
     }
@@ -356,6 +371,24 @@ describe('the library', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Jane Eyre/ })).toBeNull());
     expect(calls).toContainEqual({ method: 'DELETE', path: '/api/books/book-3', body: undefined });
     expect(await screen.findByText('“Jane Eyre” was removed from the library.')).toBeTruthy();
+  });
+
+  it('describes notebook loss before removing a book that has a notebook', async () => {
+    installFakeApi(library, { notebookSummary: { entries: 3, attachments: 2 } });
+    const user = userEvent.setup();
+    render(<LibraryPage />);
+
+    await user.click(await screen.findByRole('button', { name: /^Jane Eyre by Charlotte Brontë/ }));
+    const detail = await screen.findByRole('dialog', { name: 'Jane Eyre' });
+    expect(within(detail).getByRole('button', { name: 'Open notebook (3)' })).toBeTruthy();
+
+    await user.click(within(detail).getByRole('button', { name: 'Remove from library' }));
+    const confirmation = await screen.findByRole('dialog', { name: 'Remove this book?' });
+    await waitFor(() =>
+      expect(within(confirmation).getByText(/3 notebook entries and 2 attached files/)).toBeTruthy(),
+    );
+    await user.click(within(confirmation).getByRole('button', { name: 'Remove permanently' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Jane Eyre/ })).toBeNull());
   });
 
   it('edits a book and shows the amended details', async () => {

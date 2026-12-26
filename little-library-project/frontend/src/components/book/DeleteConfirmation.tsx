@@ -5,12 +5,14 @@ import { Modal } from '../ui/Modal';
 
 export interface DeleteConfirmationProps {
   book: Book;
-  onConfirm: () => Promise<void>;
+  notebookSummary?: { entries: number; attachments: number } | null;
+  onConfirm: (confirmNotebookDeletion: boolean) => Promise<void>;
   onCancel: () => void;
 }
 
 /** Nothing leaves the library without the reader confirming it. */
-export function DeleteConfirmation({ book, onConfirm, onCancel }: DeleteConfirmationProps) {
+export function DeleteConfirmation({ book, notebookSummary, onConfirm, onCancel }: DeleteConfirmationProps) {
+  const hasNotebook = (notebookSummary?.entries ?? 0) > 0;
   const [isRemoving, setIsRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -18,7 +20,7 @@ export function DeleteConfirmation({ book, onConfirm, onCancel }: DeleteConfirma
     setIsRemoving(true);
     setError(null);
     try {
-      await onConfirm();
+      await onConfirm(hasNotebook);
     } catch (failure) {
       setError(describeError(failure));
       setIsRemoving(false);
@@ -35,6 +37,14 @@ export function DeleteConfirmation({ book, onConfirm, onCancel }: DeleteConfirma
         <strong>{book.title}</strong> by {book.author} will be permanently removed from the library. This cannot
         be undone.
       </p>
+      {hasNotebook && notebookSummary && (
+        <div className="modal__warning" role="note">
+          <strong>This book has a notebook.</strong> Removing it will also permanently delete{' '}
+          {notebookSummary.entries} {notebookSummary.entries === 1 ? 'notebook entry' : 'notebook entries'} and{' '}
+          {notebookSummary.attachments} attached {notebookSummary.attachments === 1 ? 'file' : 'files'}. Keep the
+          book if you want to preserve your notes.
+        </div>
+      )}
       {error && (
         <p className="form-alert" role="alert">
           {error}

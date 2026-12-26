@@ -8,6 +8,7 @@ from app.database.session import get_db
 from app.repositories.book_repository import BookRepository
 from app.repositories.cover_repository import CoverRepository
 from app.services.book_service import BookService
+from app.services.catalog_service import CatalogService
 from app.services.cover_service import CoverService
 
 
@@ -19,3 +20,9 @@ def get_book_service(session: Session = Depends(get_db)) -> BookService:
     books = BookRepository(session)
     covers = CoverService(CoverRepository(session), books, get_settings().max_cover_bytes)
     return BookService(books, covers)
+
+
+def get_catalog_service(session: Session = Depends(get_db)) -> CatalogService:
+    books = BookRepository(session)
+    covers = CoverService(CoverRepository(session), books, get_settings().max_cover_bytes)
+    return CatalogService(books, covers)

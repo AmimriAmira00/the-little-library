@@ -27,8 +27,11 @@ def test_migrations_create_the_schema():
     assert columns == {
         "id", "title", "subtitle", "author", "description", "cover_image_url", "isbn", "publisher",
         "publication_date", "language", "genre", "reading_status", "created_at", "updated_at",
+        "source_provider", "source_id", "source_url", "categories",
     }
-    assert "ix_books_reading_status" in {index["name"] for index in inspector.get_indexes("books")}
+    indexes = {index["name"] for index in inspector.get_indexes("books")}
+    assert "ix_books_reading_status" in indexes
+    assert "uq_books_source_identity" in indexes
 
 
 def test_models_match_the_migrations():

@@ -87,24 +87,6 @@
   font-weight: 600;
 }
 
-/* ---------- Librarian notice ---------- */
-
-.librarian-notice {
-  text-align: center;
-}
-
-.librarian-notice__bell {
-  width: 58px;
-  height: 58px;
-  margin: 0 auto 10px;
-  color: var(--brass-600);
-  filter: drop-shadow(0 2px 2px rgba(74, 53, 33, 0.4));
-}
-
-.librarian-notice .modal__actions {
-  justify-content: center;
-}
-
 /* ---------- Book form ---------- */
 
 .book-form__intro {

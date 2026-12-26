@@ -25,6 +25,16 @@ def create_book(payload: BookWrite, service: BookService = Depends(get_book_serv
     return BookRead.model_validate(service.create_book(payload))
 
 
+@router.get("/search", response_model=BookList)
+def search_books(
+    q: str = Query(default=""),
+    limit: int = Query(default=12, ge=1, le=30),
+    service: BookService = Depends(get_book_service),
+) -> BookList:
+    books = service.search_books(q, limit)
+    return BookList(items=[BookRead.model_validate(book) for book in books], total=len(books))
+
+
 @router.get("/{book_id}", response_model=BookRead)
 def get_book(book_id: uuid.UUID, service: BookService = Depends(get_book_service)) -> BookRead:
     return BookRead.model_validate(service.get_book(book_id))

@@ -4,9 +4,11 @@ import {
   customType,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
@@ -46,6 +48,10 @@ export const books = pgTable(
     language: varchar('language', { length: 64 }),
     genre: varchar('genre', { length: 120 }),
     readingStatus: varchar('reading_status', { length: 16 }).notNull().default('unread'),
+    sourceProvider: varchar('source_provider', { length: 32 }),
+    sourceId: varchar('source_id', { length: 120 }),
+    sourceUrl: varchar('source_url', { length: 2048 }),
+    categories: jsonb('categories').$type<string[] | null>(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -54,6 +60,9 @@ export const books = pgTable(
     check('ck_books_title_not_blank', sql`char_length(btrim(${table.title})) > 0`),
     check('ck_books_author_not_blank', sql`char_length(btrim(${table.author})) > 0`),
     index('ix_books_reading_status').on(table.readingStatus),
+    uniqueIndex('uq_books_source_identity')
+      .on(table.sourceProvider, table.sourceId)
+      .where(sql`${table.sourceProvider} is not null and ${table.sourceId} is not null`),
   ],
 );
 

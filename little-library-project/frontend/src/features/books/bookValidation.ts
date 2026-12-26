@@ -21,6 +21,9 @@ export const BOOK_LIMITS = {
   publisher: 200,
   language: 64,
   genre: 120,
+  source_provider: 32,
+  source_id: 120,
+  source_url: 2048,
 } as const;
 
 type TextField = keyof typeof BOOK_LIMITS;
@@ -34,6 +37,9 @@ const FIELD_LABELS: Record<TextField, string> = {
   publisher: 'publisher',
   language: 'language',
   genre: 'genre',
+  source_provider: 'source provider',
+  source_id: 'source identifier',
+  source_url: 'source address',
 };
 
 export const VALIDATION_MESSAGES = {
@@ -44,6 +50,8 @@ export const VALIDATION_MESSAGES = {
   isbn: 'An ISBN has 10 or 13 digits (hyphens and spaces are fine).',
   publicationDate: 'Use a year (1890), a year and month (1890-07) or a full date (1890-07-01).',
   readingStatus: 'Choose unread, reading or read.',
+  sourceProvider: 'Choose google_books or open_library as the source provider.',
+  categories: 'Categories must be a list of short text labels (at most 12).',
 } as const;
 
 export type ValidationResult<T> = { ok: true; value: T } | { ok: false; errors: FieldError[] };
@@ -152,10 +160,40 @@ export function validateBookInput(raw: unknown): ValidationResult<BookInput> {
   const publisher = readText(raw, 'publisher', errors);
   const language = readText(raw, 'language', errors);
   const genre = readText(raw, 'genre', errors);
+  const sourceProvider = readText(raw, 'source_provider', errors);
+  const sourceId = readText(raw, 'source_id', errors);
+  const sourceUrl = readText(raw, 'source_url', errors);
+
+  if (sourceProvider !== null && !['google_books', 'open_library'].includes(sourceProvider)) {
+    errors.push({ field: 'source_provider', message: VALIDATION_MESSAGES.sourceProvider });
+  }
 
   const coverImageUrl = readText(raw, 'cover_image_url', errors);
   if (coverImageUrl !== null && !isValidCoverUrl(coverImageUrl)) {
     errors.push({ field: 'cover_image_url', message: VALIDATION_MESSAGES.coverUrl });
+  }
+  if (sourceUrl !== null && !isValidCoverUrl(sourceUrl)) {
+    errors.push({ field: 'source_url', message: VALIDATION_MESSAGES.coverUrl });
+  }
+
+  let categories: string[] | null = null;
+  if (!isBlank(raw.categories)) {
+    if (!Array.isArray(raw.categories) || raw.categories.length > 12) {
+      errors.push({ field: 'categories', message: VALIDATION_MESSAGES.categories });
+    } else {
+      const cleaned: string[] = [];
+      let bad = false;
+      for (const item of raw.categories) {
+        if (typeof item !== 'string' || !item.trim() || item.trim().length > 120) {
+          bad = true;
+          break;
+        }
+        const label = item.trim();
+        if (!cleaned.includes(label)) cleaned.push(label);
+      }
+      if (bad) errors.push({ field: 'categories', message: VALIDATION_MESSAGES.categories });
+      else categories = cleaned.length > 0 ? cleaned : null;
+    }
   }
 
   const isbn = readParsed(raw, 'isbn', errors, normalizeIsbn, VALIDATION_MESSAGES.isbn);
@@ -193,6 +231,10 @@ export function validateBookInput(raw: unknown): ValidationResult<BookInput> {
       publication_date: publicationDate,
       language,
       genre,
+      source_provider: sourceProvider,
+      source_id: sourceId,
+      source_url: sourceUrl,
+      categories,
       reading_status: readingStatus,
     },
   };

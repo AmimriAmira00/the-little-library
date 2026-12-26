@@ -71,7 +71,7 @@ function toFieldErrors(errors: FieldError[]): FieldErrors {
 }
 
 /**
- * The add / edit form. In Version 1 this is how books enter the library; the
+ * The add / edit form. Alongside the librarian, this is how books enter the library; the
  * librarian takes over in Version 2. Validation uses the same rules as the API.
  */
 export function AddBookForm({ book = null, onSubmit, onCancel }: AddBookFormProps) {

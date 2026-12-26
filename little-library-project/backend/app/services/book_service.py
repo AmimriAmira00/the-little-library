@@ -3,6 +3,7 @@
 import uuid
 
 from app.core.errors import NotFoundError
+from app.core.normalize import identity_key
 from app.models.book import Book
 from app.repositories.book_repository import BookRepository
 from app.schemas.book import BookWrite, ReadingStatus
@@ -16,6 +17,29 @@ class BookService:
 
     def list_books(self, status: ReadingStatus | None = None) -> list[Book]:
         return self.books.find_all(status.value if status else None)
+
+    def search_books(self, query: str, limit: int = 12) -> list[Book]:
+        """Rank local books by title/author/category matches for the librarian."""
+        needle = identity_key(query)
+        if not needle:
+            return []
+        scored: list[tuple[int, Book]] = []
+        for book in self.books.find_all():
+            title = identity_key(book.title)
+            author = identity_key(book.author)
+            score = 0
+            if needle in title:
+                score += 3
+            if title.startswith(needle):
+                score += 2
+            if needle in author:
+                score += 1
+            if any(needle in identity_key(category) for category in (book.categories or [])):
+                score += 1
+            if score:
+                scored.append((score, book))
+        scored.sort(key=lambda item: (-item[0], item[1].title.casefold()))
+        return [book for _, book in scored[: max(1, min(limit, 30))]]
 
     def get_book(self, book_id: uuid.UUID) -> Book:
         book = self.books.get(book_id)

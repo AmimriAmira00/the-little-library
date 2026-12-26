@@ -68,7 +68,13 @@ def _describe(error: dict[str, Any]) -> dict[str, str]:
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def handle_app_error(_: Request, exc: AppError) -> JSONResponse:
-        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+        content: dict[str, Any] = {"detail": exc.detail}
+        duplicate = getattr(exc, "book", None)
+        if duplicate is not None:
+            from app.schemas.book import BookRead
+
+            content["duplicate"] = BookRead.model_validate(duplicate).model_dump(mode="json")
+        return JSONResponse(status_code=exc.status_code, content=content)
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:

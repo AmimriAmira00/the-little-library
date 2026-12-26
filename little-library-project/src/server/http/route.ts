@@ -27,8 +27,13 @@ export async function handleRoute(handler: () => Promise<Response>): Promise<Res
     return await handler();
   } catch (error) {
     if (error instanceof AppError) {
+      const duplicate = 'duplicate' in error ? (error as { duplicate?: unknown }).duplicate : undefined;
       return json(
-        { detail: error.message, ...(error.errors ? { errors: error.errors } : {}) },
+        {
+          detail: error.message,
+          ...(error.errors ? { errors: error.errors } : {}),
+          ...(duplicate ? { duplicate } : {}),
+        },
         error.status,
       );
     }

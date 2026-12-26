@@ -5,12 +5,15 @@ import { API_BASE_URL } from './config';
 export class ApiError extends Error {
   readonly status: number;
   readonly fieldErrors: FieldError[];
+  /** The parsed error response, for structured details such as a duplicate book. */
+  readonly payload: unknown;
 
-  constructor(message: string, status: number, fieldErrors: FieldError[] = []) {
+  constructor(message: string, status: number, fieldErrors: FieldError[] = [], payload?: unknown) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.fieldErrors = fieldErrors;
+    this.payload = payload;
   }
 }
 
@@ -47,7 +50,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
       typeof body.detail === 'string' && body.detail
         ? body.detail
         : `The library could not complete that request (error ${response.status}).`;
-    throw new ApiError(detail, response.status, Array.isArray(body.errors) ? body.errors : []);
+    throw new ApiError(detail, response.status, Array.isArray(body.errors) ? body.errors : [], body);
   }
 
   return payload as T;

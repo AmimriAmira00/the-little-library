@@ -31,6 +31,9 @@ LIMITS = {
     "publisher": 200,
     "language": 64,
     "genre": 120,
+    "source_provider": 32,
+    "source_id": 120,
+    "source_url": 2048,
 }
 LABELS = {
     "title": "title",
@@ -41,12 +44,17 @@ LABELS = {
     "publisher": "publisher",
     "language": "language",
     "genre": "genre",
+    "source_provider": "source provider",
+    "source_id": "source identifier",
+    "source_url": "source address",
 }
 REQUIRED = {"title": "A title is required.", "author": "An author is required."}
 COVER_URL_MESSAGE = "Enter a web address starting with http:// or https://, or upload an image instead."
 ISBN_MESSAGE = "An ISBN has 10 or 13 digits (hyphens and spaces are fine)."
 DATE_MESSAGE = "Use a year (1890), a year and month (1890-07) or a full date (1890-07-01)."
 STATUS_MESSAGE = "Choose unread, reading or read."
+SOURCE_PROVIDERS = frozenset({"google_books", "open_library"})
+CATEGORIES_MESSAGE = "Categories must be a list of short text labels (at most 12)."
 
 _ISBN = re.compile(r"([0-9]{9}[0-9X]|[0-9]{13})")
 _PARTIAL_DATE = re.compile(r"([0-9]{4})(?:-([0-9]{2})(?:-([0-9]{2}))?)?")
@@ -102,18 +110,23 @@ class BookWrite(BaseModel):
     publication_date: str | None = None
     language: str | None = None
     genre: str | None = None
+    source_provider: str | None = None
+    source_id: str | None = None
+    source_url: str | None = None
+    categories: list[str] | None = None
     # None means "unread" when creating and "leave as it is" when updating.
     reading_status: ReadingStatus | None = None
 
     @field_validator(
         "title", "author", "subtitle", "description", "cover_image_url", "publisher", "language", "genre",
+        "source_provider", "source_id", "source_url",
         mode="before",
     )
     @classmethod
     def _clean_text_fields(cls, value: Any, info: ValidationInfo) -> str | None:
         return _clean_text(value, str(info.field_name))
 
-    @field_validator("cover_image_url")
+    @field_validator("cover_image_url", "source_url")
     @classmethod
     def _check_cover_url(cls, value: str | None) -> str | None:
         if value is None:
@@ -127,6 +140,33 @@ class BookWrite(BaseModel):
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             raise ValueError(COVER_URL_MESSAGE)
         return value
+
+    @field_validator("source_provider")
+    @classmethod
+    def _check_source_provider(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if value not in SOURCE_PROVIDERS:
+            raise ValueError("Choose google_books or open_library as the source provider.")
+        return value
+
+    @field_validator("categories", mode="before")
+    @classmethod
+    def _check_categories(cls, value: Any) -> list[str] | None:
+        if _is_blank(value):
+            return None
+        if not isinstance(value, list) or len(value) > 12:
+            raise ValueError(CATEGORIES_MESSAGE)
+        result: list[str] = []
+        for item in value:
+            if not isinstance(item, str):
+                raise ValueError(CATEGORIES_MESSAGE)
+            cleaned = item.strip()
+            if not cleaned or len(cleaned) > 120:
+                raise ValueError(CATEGORIES_MESSAGE)
+            if cleaned not in result:
+                result.append(cleaned)
+        return result or None
 
     @field_validator("isbn", mode="before")
     @classmethod
@@ -187,6 +227,10 @@ class BookRead(BaseModel):
     publication_date: str | None
     language: str | None
     genre: str | None
+    source_provider: str | None
+    source_id: str | None
+    source_url: str | None
+    categories: list[str] | None
     reading_status: ReadingStatus
     created_at: datetime
     updated_at: datetime

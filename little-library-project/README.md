@@ -1,8 +1,15 @@
-# The Little Library — Version 1
+# The Little Library — Version 2
 
 A personal digital library that looks and behaves like an old walnut bookcase. Books stand on the
 shelves spine-out, sorted by reading status; picking one up slides it off the shelf, shows its cover,
 lets you turn it around to read the back, and lets you move it to another shelf.
+
+Version 2 adds **Miss Beatrice Wren**, a pixel-art librarian at her desk inside the library, and a
+complete automated book-management workflow built on Google Books and Open Library. She finds
+matching editions, shows their covers and catalogue details, asks which one you mean and for
+explicit confirmation before shelving or deleting, stores the chosen cover and provenance, prevents
+duplicates, and animates the new volume onto the Unread shelf. Everything is rule-based: **no AI
+model or paid API is required**, and all database operations go through the validated REST API.
 
 ## Read this first: there are two ways to run it
 
@@ -19,8 +26,8 @@ application, so the repository contains both:
 | Tests | pytest (`backend/tests/`) | Vitest (`tests/`) |
 
 Both stacks render the **same React application** and expose the **same REST contract** on the same
-two PostgreSQL tables, so the UI does not know which one it is talking to. The cost is that the API
-exists twice. Decide which one you are keeping before Version 2:
+PostgreSQL tables, including all Version 2 catalogue endpoints, so the UI does not know which one
+it is talking to. The cost is that the API exists twice. Decide which one you are keeping later:
 
 - **Leaving the platform:** delete `src/`, `tests/api`, `tests/integration`, `drizzle.config.json`,
   `next.config.ts` and the Next/Drizzle packages. What remains is the stack as specified.
@@ -45,6 +52,8 @@ npm install
 
 `docker compose up -d` starts PostgreSQL 16 on port 5432 with a `little_library` database. The
 defaults in `.env.example` match `docker-compose.yml`; see the comments in that file for every variable.
+Version 2 adds an optional `GOOGLE_BOOKS_API_KEY` for higher Google Books rate limits; Open Library
+needs no key.
 
 ## 2a. Run the requested stack (FastAPI + Vite)
 
@@ -99,17 +108,37 @@ pytest
 cd ..
 
 # Frontend and Next.js API: Vitest
+npm run typecheck
 npx vitest run
 ```
 
 - `pytest` creates and uses a separate database named after yours with `_test` appended
   (`little_library_test`), rebuilt from the Alembic migrations on every run. It refuses to run against
   a database whose name does not end in `_test`.
-- `npx vitest run` covers the UI (jsdom), the Next.js API and a UI → API → PostgreSQL integration
-  test. The database-backed suites use the database in `DATABASE_URL`, which must already have the
-  tables (from either schema tool). They only create and delete their own uniquely named rows.
-- `node scripts/api-smoke.mjs http://localhost:8000` (or `:3000`) checks the REST contract of a
-  running server over HTTP.
+- `npx vitest run` covers the UI (jsdom), librarian intents, the Next.js API and a UI → API →
+  PostgreSQL integration test. The database-backed suites use the database in `DATABASE_URL`, which
+  must already have the tables (from either schema tool). They only create and delete their own
+  uniquely named rows.
+- `node scripts/api-smoke.mjs http://localhost:8000` (or `:3000`) checks the core book REST contract
+  of a running server over HTTP.
+
+## Talking to the librarian
+
+Click **Talk to the Librarian** in the header. Miss Beatrice Wren stays inside the library alongside
+the shelves; her desk shows her animated pixel-art sprite (idle, greeting, thinking, searching,
+happy, confirming), a dialogue bubble, quick actions, a conversation log with loading states, and a
+message box. Try:
+
+- `I want to add a book.` → `Find The Picture of Dorian Gray` (or give a title directly)
+- `Show me a book I already have.`
+- `I want to delete a book.` → `Jane Eyre` (or `Delete Dracula`)
+- `Cancel` (or `Cancel the current operation.`) at any point
+
+She never adds or removes a book without your explicit choice and confirmation. If several editions
+match, she shows their covers and facts (publisher, date, ISBN, language, categories, description
+when available) and asks which one you meant; if a similar title or an already-shelved edition is
+found, she asks which entry or offers to open the existing one. Missing provider information stays
+blank rather than being invented.
 
 ## Project structure
 
@@ -120,34 +149,36 @@ npx vitest run
 │  ├─ vite.config.mts
 │  └─ src/
 │     ├─ main.tsx               Vite mount point
-│     ├─ pages/                 LibraryPage — composes the one screen of Version 1
+│     ├─ pages/                 LibraryPage — composes the library screen and desk-to-shelf flight
 │     ├─ components/
-│     │  ├─ library/            LibraryLayout, LibraryHeader, BookcaseFrame, Bookshelf,
-│     │  │                      ShelfSection, BookSpine, LibrarianNotice
+│     │  ├─ library/            LibraryLayout, LibraryHeader, BookcaseFrame, Bookshelf, ShelfSection, BookSpine
+│     │  ├─ librarian/          LibrarianSprite, LibrarianDesk (character, dialogue, conversation)
 │     │  ├─ book/               BookDetail, BookCover, BookBackCover, AddBookForm, DeleteConfirmation
 │     │  └─ ui/                 Modal, LoadingState, ErrorState, StatusSticker, StatusPicker, Ornaments
-│     ├─ features/books/        validation, shelf grouping, spine appearance, formatting (+ tests)
-│     ├─ hooks/                 useBooks, useDialogBehavior
-│     ├─ services/              config, httpClient, booksApi — the only code that calls fetch
-│     ├─ styles/                tokens, base, library, bookshelf, book-detail, forms
-│     └─ types/                 Book and the API contract types
+│     ├─ features/
+│     │  ├─ books/              validation, shelf grouping, spine appearance, formatting (+ tests)
+│     │  └─ librarian/          intents, conversation helpers, pixel-art sprite sheet (+ tests)
+│     ├─ hooks/                 useBooks (+ adoptBook), useLibrarian, useDialogBehavior
+│     ├─ services/              config, httpClient, booksApi, catalogApi, librarianApi
+│     ├─ styles/                tokens, base, library, bookshelf, book-detail, forms, librarian
+│     └─ types/                 Book, CatalogEdition and API contract types
 ├─ backend/                     FastAPI + SQLAlchemy + Pydantic + Alembic
 │  ├─ app/
-│  │  ├─ api/                   routes (books, covers, health), router, dependencies
-│  │  ├─ core/                  settings, error contract
+│  │  ├─ api/                   routes (books, catalog, covers, health), router, dependencies
+│  │  ├─ core/                  settings, error contract, normalization helpers
 │  │  ├─ database/              engine, session, declarative base
 │  │  ├─ models/                Book, CoverImage
 │  │  ├─ repositories/          database operations
-│  │  ├─ schemas/               Pydantic request/response models
-│  │  └─ services/              business logic
-│  ├─ alembic/                  migration environment and versions
+│  │  ├─ schemas/               Pydantic request/response models (including catalog)
+│  │  └─ services/              book, cover, catalog_providers and catalog_service
+│  ├─ alembic/                  migration environment and versions (0001, 0002)
 │  ├─ scripts/seed.py           optional demo data
-│  ├─ tests/                    pytest suite
+│  ├─ tests/                    pytest suite (including test_catalog.py)
 │  └─ requirements.txt
 ├─ src/                         Next.js host for the hosted preview
 │  ├─ app/                      layout, page (renders frontend/src), api/ route handlers
 │  ├─ db/                       Drizzle schema and client
-│  └─ server/                   services, repositories and HTTP helpers for the route handlers
+│  └─ server/                   books, covers, catalog and http helpers for the route handlers
 ├─ tests/                       Vitest: api/, integration/, helpers/
 ├─ data/sample-books.json       demo data shared by both seed scripts
 ├─ scripts/                     seed.ts (Next.js host), api-smoke.mjs (HTTP contract check)
@@ -169,15 +200,20 @@ Both implementations serve the same contract under `/api`:
 | GET | `/api/health` | Liveness and database connectivity |
 | GET | `/api/books?status=` | List books, optionally by `unread`, `reading` or `read` → `{ items, total }` |
 | POST | `/api/books` | Create a book → 201 |
+| GET | `/api/books/search?q=` | Find local books by title, author or ISBN → `{ items, total }` |
 | GET | `/api/books/{id}` | One book |
 | PUT | `/api/books/{id}` | Replace a book's details |
 | PATCH | `/api/books/{id}/status` | Change the reading status `{ "reading_status": "read" }` |
 | DELETE | `/api/books/{id}` | Remove a book → 204 |
+| GET | `/api/catalog/search?q=&provider=all\|google_books\|open_library&limit=12` | Search and normalise external catalogues → `{ query, editions, providers, warnings }` |
+| POST | `/api/catalog/import` | Import a chosen `{ edition }` with metadata and cover → 201, or 409 with `duplicate` |
 | POST | `/api/uploads/covers` | Upload a cover image (multipart `file`) → `{ url }` |
 | GET | `/api/uploads/covers/{id}` | Serve an uploaded cover |
 
 Errors always have the shape `{ "detail": "...", "errors": [{ "field": "title", "message": "..." }] }`
-(`errors` only for validation failures, status 422). Details are in `docs/ARCHITECTURE.md`.
+(`errors` only for validation failures, status 422; 409 adds `duplicate`). Provider failures are
+reported with status 502 when no editions can be returned, or as `warnings` when one provider
+succeeds and the other fails. Details are in `docs/ARCHITECTURE.md`.
 
 ## Known limitations
 
@@ -185,15 +221,23 @@ Errors always have the shape `{ "detail": "...", "errors": [{ "field": "title", 
 - No accounts: the library has a single, unauthenticated owner. Do not expose it to the internet as is.
 - Uploaded covers are stored in PostgreSQL (2 MB limit). That keeps everything in one place for now;
   object storage is the better home once notebook attachments arrive.
-- Books are listed in the order they were added; there is no search, sorting or pagination yet.
+- The librarian understands a fixed set of intents and phrases (rule-based, deterministic), not free-form
+  language. A future AI model can be added without changing the structured operations.
+- Google Books' shared unauthenticated quota can return HTTP 429; set `GOOGLE_BOOKS_API_KEY` to raise
+  it. Open Library occasionally responds slowly; both providers time out after 15 seconds with an
+  honest message and a retry button rather than inventing data.
+- Provider descriptions are stored as received (HTML stripped), and may contain source-site markup or
+  encoding artefacts. Missing fields stay empty; nothing is fabricated.
+- Books are listed in the order they were added; there is no sorting or pagination yet. Local search is
+  used by the librarian for showing and disambiguating books.
 - Cover images given as web addresses are loaded from the remote site. If one cannot be loaded the
   cloth-bound cover is shown instead. Nine of the sample books point at covers.openlibrary.org.
 - The test tools are listed under `dependencies` rather than `devDependencies` in `package.json`,
   because of how the hosting platform installs packages.
 
-## Reserved for Version 2 and later
+## Reserved for later versions
 
-The librarian character and conversation, automatic book search and metadata retrieval (Google Books,
-Open Library), notebooks, quotes, code snippets and attachments, categories and tags, reading
-statistics, environmental themes, PWA installation, offline use, cross-device sync and AI features.
-None of these are implemented; `docs/ARCHITECTURE.md` describes what Version 1 does to leave room for them.
+Notebooks, quotes, code snippets and attachments; categories and tags as separate tables; reading
+statistics; environmental themes; PWA installation, offline use, cross-device sync and AI features.
+None of these are implemented; `docs/ARCHITECTURE.md` describes what the current version does to
+leave room for them.

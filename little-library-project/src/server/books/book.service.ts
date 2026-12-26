@@ -1,3 +1,4 @@
+import { identityKey } from '@/server/catalog/catalogNormalization';
 import {
   isBlank,
   isReadingStatus,
@@ -24,6 +25,10 @@ function toBook(row: BookRow): Book {
     publication_date: row.publicationDate,
     language: row.language,
     genre: row.genre,
+    source_provider: row.sourceProvider,
+    source_id: row.sourceId,
+    source_url: row.sourceUrl,
+    categories: row.categories,
     reading_status: row.readingStatus as ReadingStatus,
     created_at: row.createdAt.toISOString(),
     updated_at: row.updatedAt.toISOString(),
@@ -42,6 +47,10 @@ function toValues(input: BookInput): BookValues {
     publicationDate: input.publication_date,
     language: input.language,
     genre: input.genre,
+    sourceProvider: input.source_provider,
+    sourceId: input.source_id,
+    sourceUrl: input.source_url,
+    categories: input.categories,
     readingStatus: input.reading_status,
   };
 }
@@ -71,6 +80,27 @@ export const bookService = {
     }
     const rows = await bookRepository.list(status);
     return { items: rows.map(toBook), total: rows.length };
+  },
+
+  /** Rank local books by title/author/category matches for the librarian. */
+  async search(query: string, limit: number = 12): Promise<Book[]> {
+    const needle = identityKey(query);
+    if (!needle) return [];
+    const rows = (await bookRepository.list()).map(toBook);
+    const scored = rows
+      .map((book) => {
+        const title = identityKey(book.title);
+        const author = identityKey(book.author);
+        let score = 0;
+        if (title.includes(needle)) score += 3;
+        if (title.startsWith(needle)) score += 2;
+        if (author.includes(needle)) score += 1;
+        if ((book.categories ?? []).some((category) => identityKey(category).includes(needle))) score += 1;
+        return { score, book };
+      })
+      .filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score || a.book.title.localeCompare(b.book.title));
+    return scored.slice(0, Math.max(1, Math.min(limit, 30))).map((item) => item.book);
   },
 
   async get(id: string): Promise<Book> {

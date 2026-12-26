@@ -1,4 +1,7 @@
+import * as bookSearchRoute from '@/app/api/books/search/route';
 import * as bookRoute from '@/app/api/books/[id]/route';
+import * as catalogImportRoute from '@/app/api/catalog/import/route';
+import * as catalogSearchRoute from '@/app/api/catalog/search/route';
 import * as statusRoute from '@/app/api/books/[id]/status/route';
 import * as booksRoute from '@/app/api/books/route';
 import * as healthRoute from '@/app/api/health/route';
@@ -31,7 +34,13 @@ export async function callApi(method: string, path: string, body?: unknown): Pro
 
   if (resource === 'health' && rest.length === 0 && method === 'GET') return healthRoute.GET();
 
+  if (resource === 'catalog') {
+    if (rest.length === 1 && rest[0] === 'search' && method === 'GET') return catalogSearchRoute.GET(request);
+    if (rest.length === 1 && rest[0] === 'import' && method === 'POST') return catalogImportRoute.POST(request);
+  }
+
   if (resource === 'books') {
+    if (rest.length === 1 && rest[0] === 'search' && method === 'GET') return bookSearchRoute.GET(request);
     if (rest.length === 0) {
       if (method === 'GET') return booksRoute.GET(request);
       if (method === 'POST') return booksRoute.POST(request);

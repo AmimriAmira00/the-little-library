@@ -1,0 +1,425 @@
+/* Miss Beatrice Wren's desk: pixel-art sprite and conversation ledger. */
+
+.librarian-desk .modal__panel--lg {
+  max-width: 980px;
+  padding: clamp(18px, 3vw, 30px);
+}
+
+.librarian-desk__layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 270px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+/* ---------- The librarian's corner of the room ---------- */
+
+.librarian-desk__scene {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 14px 18px;
+  border: 1px solid rgba(74, 53, 33, 0.35);
+  border-radius: 3px;
+  background:
+    radial-gradient(ellipse 80% 48% at 50% 22%, rgba(255, 225, 160, 0.45), transparent 72%),
+    linear-gradient(180deg, rgba(58, 34, 17, 0.14), rgba(90, 55, 31, 0.1)),
+    var(--texture-damask) center / 300px auto;
+  box-shadow: inset 0 0 22px rgba(74, 53, 33, 0.16);
+  text-align: center;
+}
+
+.librarian-desk__scene .modal__title {
+  font-size: clamp(1.45rem, 2.4vw, 1.85rem);
+}
+
+.librarian-desk__role {
+  margin-top: 2px;
+  font-family: var(--font-type);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-500);
+}
+
+.librarian-desk__close {
+  margin-top: 12px;
+}
+
+.librarian-desk__portrait {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  margin: 14px 0 10px;
+  padding: 10px 0 14px;
+  border-top: 1px solid rgba(74, 53, 33, 0.2);
+  border-bottom: 1px solid rgba(74, 53, 33, 0.2);
+  background: linear-gradient(180deg, rgba(255, 240, 205, 0.3), rgba(74, 53, 33, 0.08));
+}
+
+/* One reusable sprite sheet, six animation strips driven by CSS steps(). */
+.librarian-sprite {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  background-repeat: no-repeat;
+  background-position-x: 0;
+  background-position-y: calc(-1 * var(--sprite-row) * var(--frame-h) * var(--sprite-scale));
+  background-size:
+    calc(var(--sprite-max-frames) * var(--frame-w) * var(--sprite-scale))
+    calc(var(--sprite-moods) * var(--frame-h) * var(--sprite-scale));
+  animation: librarian-frames var(--sprite-duration) steps(var(--sprite-frames), end)
+    var(--sprite-iterations);
+  filter: drop-shadow(0 4px 5px rgba(36, 23, 13, 0.35));
+}
+
+@keyframes librarian-frames {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: calc(-1 * var(--sprite-frames) * var(--frame-w) * var(--sprite-scale));
+  }
+}
+
+.librarian-desk__bubble {
+  position: relative;
+  margin-top: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--brass-600);
+  border-radius: 3px;
+  background: linear-gradient(180deg, var(--parchment-50), var(--parchment-100));
+  box-shadow: 0 2px 8px rgba(74, 53, 33, 0.2);
+  font-style: italic;
+  line-height: 1.45;
+}
+
+.librarian-desk__bubble p {
+  margin: 0;
+}
+
+.librarian-desk__bubble::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  width: 12px;
+  height: 12px;
+  border-left: 1px solid var(--brass-600);
+  border-top: 1px solid var(--brass-600);
+  background: var(--parchment-50);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.librarian-desk__mood {
+  margin-top: 10px;
+  font-family: var(--font-type);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-500);
+}
+
+/* ---------- Conversation ledger ---------- */
+
+.librarian-desk__conversation {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 480px;
+  max-height: min(68vh, 620px);
+}
+
+.librarian-desk__log {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 4px 12px 12px 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.librarian-message {
+  max-width: 92%;
+  padding: 10px 14px;
+  border-radius: 3px;
+  line-height: 1.45;
+  box-shadow: 0 1px 3px rgba(74, 53, 33, 0.16);
+}
+
+.librarian-message--librarian {
+  align-self: flex-start;
+  border: 1px solid rgba(143, 111, 43, 0.5);
+  background: rgba(248, 239, 217, 0.9);
+}
+
+.librarian-message--user {
+  align-self: flex-end;
+  color: var(--parchment-50);
+  background: var(--walnut-700);
+}
+
+.librarian-message__text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.librarian-message--error {
+  border-left: 3px solid var(--oxblood-500);
+}
+
+.librarian-desk__busy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  margin: 0;
+  font-style: italic;
+  color: var(--ink-500);
+}
+
+.librarian-desk__spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--brass-500);
+  border-top-color: var(--ink-700);
+  border-radius: 50%;
+  animation: librarian-spin 0.8s linear infinite;
+}
+
+@keyframes librarian-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.librarian-desk__error {
+  margin-top: 0;
+}
+
+.librarian-desk__quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 0 8px;
+  border-top: 1px solid rgba(74, 53, 33, 0.25);
+}
+
+.librarian-desk__chip {
+  padding: 5px 10px;
+  border: 1px solid var(--brass-600);
+  border-radius: 999px;
+  color: var(--ink-700);
+  background: rgba(248, 239, 217, 0.75);
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.librarian-desk__chip:hover:not(:disabled) {
+  color: var(--parchment-50);
+  background: var(--walnut-600);
+}
+
+.librarian-desk__chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.librarian-desk__form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding-top: 8px;
+  border-top: 1px solid rgba(74, 53, 33, 0.25);
+}
+
+.librarian-desk__form .field__control {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+/* ---------- Edition cards and prompts ---------- */
+
+.librarian-editions,
+.librarian-book-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.librarian-card {
+  display: flex;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid rgba(74, 53, 33, 0.3);
+  border-radius: 2px;
+  background: rgba(255, 250, 236, 0.7);
+}
+
+.librarian-card__cover {
+  flex: none;
+  width: 52px;
+  height: 76px;
+  object-fit: cover;
+  border: 1px solid rgba(36, 23, 13, 0.35);
+  box-shadow: 0 2px 5px rgba(36, 23, 13, 0.3);
+  background: var(--walnut-800);
+}
+
+.librarian-card__cover--cloth {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 6px 4px;
+  color: var(--brass-300);
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.3), transparent 30%, rgba(0, 0, 0, 0.35)), var(--oxblood-700);
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  line-height: 1.15;
+  overflow: hidden;
+}
+
+.librarian-card__cloth-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-weight: 700;
+}
+
+.librarian-card__cloth-author {
+  font-size: 0.6rem;
+  opacity: 0.82;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.librarian-card__body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.librarian-card__provider {
+  margin: 0 0 2px;
+  font-family: var(--font-type);
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brass-600);
+}
+
+.librarian-card__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.librarian-card__author {
+  margin: 2px 0 0;
+  font-size: 0.88rem;
+  color: var(--ink-700);
+}
+
+.librarian-card__subtitle,
+.librarian-card__facts,
+.librarian-card__categories {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-500);
+}
+
+.librarian-card__description {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  margin: 6px 0 0;
+  overflow: hidden;
+  font-size: 0.84rem;
+  line-height: 1.4;
+}
+
+.librarian-card__actions,
+.librarian-prompt__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.librarian-card__badge {
+  font-family: var(--font-type);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sticker-read);
+}
+
+.librarian-prompt {
+  margin-top: 10px;
+}
+
+.librarian-prompt .librarian-card {
+  background: rgba(248, 239, 217, 0.95);
+  box-shadow: inset 0 0 0 1px rgba(180, 145, 63, 0.55);
+}
+
+/* A volume flying from the desk to its shelf. */
+.shelving-book {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 112px;
+  padding: 8px 4px;
+  border: 1px solid rgba(242, 226, 179, 0.45);
+  border-radius: 2px 2px 1px 1px;
+  color: var(--brass-200);
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.4), rgba(255, 255, 255, 0.14) 28%, rgba(0, 0, 0, 0.45)),
+    var(--oxblood-500);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  writing-mode: vertical-rl;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@media (max-width: 820px) {
+  .librarian-desk__layout {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .librarian-desk__portrait {
+    padding: 6px 0 8px;
+  }
+
+  .librarian-desk__conversation {
+    min-height: 340px;
+    max-height: 56vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .librarian-sprite,
+  .librarian-desk__spinner {
+    animation: none;
+  }
+}

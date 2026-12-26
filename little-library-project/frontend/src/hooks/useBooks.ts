@@ -11,6 +11,8 @@ export interface UseBooksResult {
   errorMessage: string | null;
   reload: () => void;
   createBook: (input: BookInput) => Promise<Book>;
+  /** Adds a book returned by a validated backend import without posting it again. */
+  adoptBook: (book: Book) => void;
   updateBook: (id: string, input: BookInput) => Promise<Book>;
   changeStatus: (id: string, status: ReadingStatus) => Promise<Book>;
   deleteBook: (id: string) => Promise<void>;
@@ -57,6 +59,10 @@ export function useBooks(): UseBooksResult {
     return book;
   }, []);
 
+  const adoptBook = useCallback((book: Book) => {
+    setBooks((current) => (current.some((item) => item.id === book.id) ? current : [...current, book]));
+  }, []);
+
   const replaceBook = useCallback((book: Book) => {
     setBooks((current) => current.map((item) => (item.id === book.id ? book : item)));
     return book;
@@ -77,5 +83,5 @@ export function useBooks(): UseBooksResult {
     setBooks((current) => current.filter((item) => item.id !== id));
   }, []);
 
-  return { books, phase, errorMessage, reload, createBook, updateBook, changeStatus, deleteBook };
+  return { books, phase, errorMessage, reload, createBook, adoptBook, updateBook, changeStatus, deleteBook };
 }

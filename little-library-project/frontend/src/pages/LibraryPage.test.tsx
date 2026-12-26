@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Book } from '../types/book';
+import type { CatalogEdition } from '../types/catalog';
 import { LibraryPage } from './LibraryPage';
 
 /**
@@ -25,6 +26,10 @@ function makeBook(overrides: Partial<Book> = {}): Book {
     publication_date: null,
     language: null,
     genre: null,
+    source_provider: null,
+    source_id: null,
+    source_url: null,
+    categories: null,
     reading_status: 'unread',
     created_at: '2025-01-01T10:00:00.000Z',
     updated_at: '2025-01-01T10:00:00.000Z',
@@ -38,9 +43,48 @@ interface RecordedCall {
   body: Record<string, unknown> | undefined;
 }
 
-function installFakeApi(initialBooks: Book[], options: { listFailures?: number } = {}) {
+function makeEdition(overrides: Partial<CatalogEdition> = {}): CatalogEdition {
+  return {
+    provider: 'google_books',
+    external_id: 'gb:dorian-1',
+    title: 'The Picture of Dorian Gray',
+    subtitle: null,
+    author: 'Oscar Wilde',
+    description: 'A study of vanity and eternal youth.',
+    cover_image_url: null,
+    isbn: '9780141439570',
+    publisher: 'Penguin Classics',
+    publication_date: '2003',
+    language: 'en',
+    categories: ['Fiction'],
+    source_url: 'https://books.google.com/books?id=dorian-1',
+    already_in_library: false,
+    existing_book_id: null,
+    ...overrides,
+  };
+}
+
+interface FakeApiOptions {
+  listFailures?: number;
+  editions?: CatalogEdition[];
+  catalogFailures?: number;
+  importFailures?: number;
+  duplicateBook?: Book;
+}
+
+function installFakeApi(initialBooks: Book[], options: FakeApiOptions = {}) {
   let books = [...initialBooks];
   let listFailures = options.listFailures ?? 0;
+  let catalogFailures = options.catalogFailures ?? 0;
+  let importFailures = options.importFailures ?? 0;
+  const editions = options.editions ?? [makeEdition(), makeEdition({
+    provider: 'open_library',
+    external_id: 'OL:dorian-2',
+    publisher: 'Oxford University Press',
+    publication_date: '2008',
+    isbn: '9780199535989',
+    source_url: 'https://openlibrary.org/books/OL:dorian-2',
+  })];
   const calls: RecordedCall[] = [];
 
   const reply = (status: number, body?: unknown) =>
@@ -66,6 +110,61 @@ function installFakeApi(initialBooks: Book[], options: { listFailures?: number }
       const created = makeBook({ ...(body as Partial<Book>), id: `book-${books.length + 100}` });
       books = [...books, created];
       return reply(201, created);
+    }
+    if (path.startsWith('/api/catalog/search') && method === 'GET') {
+      if (catalogFailures > 0) {
+        catalogFailures -= 1;
+        return reply(503, { detail: 'The external catalogues are temporarily unavailable.' });
+      }
+      return reply(200, {
+        query: new URLSearchParams(path.split('?')[1]).get('q') ?? '',
+        editions,
+        providers: [
+          { provider: 'google_books', ok: true, count: editions.length, message: null },
+          { provider: 'open_library', ok: true, count: 0, message: null },
+        ],
+        warnings: [],
+      });
+    }
+    if (path === '/api/catalog/import' && method === 'POST') {
+      if (options.duplicateBook) {
+        return reply(409, {
+          detail: 'That book is already in the library.',
+          duplicate: options.duplicateBook,
+        });
+      }
+      if (importFailures > 0) {
+        importFailures -= 1;
+        return reply(502, { detail: 'The cover could not be retrieved.' });
+      }
+      const edition = (body as { edition: CatalogEdition }).edition;
+      const created = makeBook({
+        id: `book-${books.length + 100}`,
+        title: edition.title,
+        subtitle: edition.subtitle,
+        author: edition.author,
+        description: edition.description,
+        cover_image_url: edition.cover_image_url,
+        isbn: edition.isbn,
+        publisher: edition.publisher,
+        publication_date: edition.publication_date,
+        language: edition.language,
+        genre: edition.categories[0] ?? null,
+        source_provider: edition.provider,
+        source_id: edition.external_id,
+        source_url: edition.source_url,
+        categories: edition.categories,
+        reading_status: 'unread',
+      });
+      books = [...books, created];
+      return reply(201, created);
+    }
+    if (path.startsWith('/api/books/search') && method === 'GET') {
+      const query = (new URLSearchParams(path.split('?')[1]).get('q') ?? '').toLowerCase();
+      const matches = books.filter((book) =>
+        `${book.title} ${book.author} ${book.isbn ?? ''}`.toLowerCase().includes(query),
+      );
+      return reply(200, { items: matches, total: matches.length });
     }
 
     const match = /^\/api\/books\/([^/]+)(\/status)?$/.exec(path);
@@ -308,17 +407,189 @@ describe('the library', () => {
     expect(await screen.findByRole('dialog', { name: 'Add a book to the library' })).toBeTruthy();
   });
 
-  it('answers "Talk to the Librarian" with a coming-soon notice', async () => {
-    installFakeApi(library);
-    const user = userEvent.setup();
-    render(<LibraryPage />);
-    await screen.findByRole('region', { name: 'Unread' });
+  describe('the librarian', () => {
+    async function openDesk(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(await screen.findByRole('button', { name: 'Talk to the Librarian' }));
+      return screen.findByRole('dialog', { name: 'Miss Beatrice Wren' });
+    }
 
-    await user.click(screen.getByRole('button', { name: 'Talk to the Librarian' }));
-    const notice = await screen.findByRole('dialog', { name: 'The librarian is away from the desk' });
-    expect(notice.textContent).toContain('next edition of The Little Library');
+    /** The conversation log, ignoring the speech bubble that repeats the latest line. */
+    function log(desk: HTMLElement) {
+      return within(within(desk).getByRole('log', { name: 'Conversation with the librarian' }));
+    }
 
-    await user.click(within(notice).getByRole('button', { name: 'Very well' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    it('greets the reader from her desk inside the library with her sprite and quick actions', async () => {
+      installFakeApi(library);
+      const user = userEvent.setup();
+      render(<LibraryPage />);
+      await screen.findByRole('region', { name: 'Unread' });
+
+      const desk = await openDesk(user);
+      expect(within(desk).getByText('Keeper of the Catalogue')).toBeTruthy();
+      expect(desk.querySelector('.librarian-sprite')).toBeTruthy();
+      expect(log(desk).getByText(/I see 3 volumes in your care/)).toBeTruthy();
+      expect(within(desk).getByRole('button', { name: 'I want to add a book' })).toBeTruthy();
+      expect(screen.getByRole('region', { name: 'Unread' })).toBeTruthy();
+
+      await user.click(within(desk).getByRole('button', { name: 'Leave the desk' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Miss Beatrice Wren' })).toBeNull());
+    });
+
+    it('shows matching editions, asks which one, then asks for confirmation before shelving', async () => {
+      const { calls } = installFakeApi(library);
+      const user = userEvent.setup();
+      render(<LibraryPage />);
+      await screen.findByRole('region', { name: 'Unread' });
+
+      const desk = await openDesk(user);
+      await user.click(within(desk).getByRole('button', { name: 'I want to add a book' }));
+      expect(await log(desk).findByText(/What title shall I look for/)).toBeTruthy();
+
+      await user.type(within(desk).getByLabelText('Message to the librarian'), 'Find The Picture of Dorian Gray');
+      await user.click(within(desk).getByRole('button', { name: 'Send' }));
+
+      expect(await log(desk).findByText(/I found 2 editions for/)).toBeTruthy();
+      const editions = log(desk).getAllByRole('button', { name: 'Choose this edition' });
+      expect(editions).toHaveLength(2);
+      expect(calls.some((call) => call.path === '/api/catalog/import')).toBe(false);
+
+      await user.click(editions[1]);
+      expect(await log(desk).findByText(/Shall I add “The Picture of Dorian Gray”/)).toBeTruthy();
+      expect(calls.some((call) => call.path === '/api/catalog/import')).toBe(false);
+
+      await user.click(within(desk).getByRole('button', { name: 'Yes, shelve this edition' }));
+      expect(await log(desk).findByText(/is now on the Unread shelf/)).toBeTruthy();
+
+      const imports = calls.filter((call) => call.path === '/api/catalog/import');
+      expect(imports).toHaveLength(1);
+      expect(imports[0].body).toMatchObject({
+        edition: { provider: 'open_library', external_id: 'OL:dorian-2', isbn: '9780199535989' },
+      });
+      expect(calls.some((call) => call.path === '/api/books' && call.method === 'POST')).toBe(false);
+      await waitFor(() =>
+        expect(
+          within(screen.getByRole('region', { name: 'Unread' })).getByRole('button', {
+            name: 'The Picture of Dorian Gray by Oscar Wilde. Unread.',
+          }),
+        ).toBeTruthy(),
+      );
+    });
+
+    it('cancels an add at both steps without changing the collection', async () => {
+      const { calls } = installFakeApi(library);
+      const user = userEvent.setup();
+      render(<LibraryPage />);
+      await screen.findByRole('region', { name: 'Unread' });
+
+      const desk = await openDesk(user);
+      await user.click(within(desk).getByRole('button', { name: 'Find The Picture of Dorian Gray' }));
+      await log(desk).findByText(/Please choose the one you meant/);
+      await user.click(within(desk).getByRole('button', { name: 'Cancel' }));
+      expect(await log(desk).findByText('No problem. Nothing has been added or changed.')).toBeTruthy();
+
+      await user.click(within(desk).getByRole('button', { name: 'Find The Picture of Dorian Gray' }));
+      const editions = await log(desk).findAllByRole('button', { name: 'Choose this edition' });
+      await user.click(editions[0]);
+      await log(desk).findByRole('button', { name: 'Yes, shelve this edition' });
+      await user.click(within(desk).getByRole('button', { name: 'Cancel' }));
+      expect(log(desk).getAllByText('No problem. Nothing has been added or changed.')).toHaveLength(2);
+      expect(calls.some((call) => call.path === '/api/catalog/import')).toBe(false);
+      expect(document.querySelectorAll('[data-book-id]')).toHaveLength(3);
+    });
+
+    it('offers to open the existing entry when a duplicate is detected on import', async () => {
+      installFakeApi(library, { editions: [makeEdition()], duplicateBook: library[0] });
+      const user = userEvent.setup();
+      render(<LibraryPage />);
+      await screen.findByRole('region', { name: 'Unread' });
+
+      const desk = await openDesk(user);
+      await user.click(within(desk).getByRole('button', { name: 'Find The Picture of Dorian Gray' }));
+      await user.click(await log(desk).findByRole('button', { name: 'Choose this edition' }));
+      await user.click(await log(desk).findByRole('button', { name: 'Yes, shelve this edition' }));
+
+      expect(await log(desk).findByText(/“Dracula” is already on your unread shelf/)).toBeTruthy();
+      await user.click(log(desk).getByRole('button', { name: 'Open existing book' }));
+      expect(await screen.findByRole('dialog', { name: 'Dracula' })).toBeTruthy();
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Miss Beatrice Wren' })).toBeNull());
+    });
+
+    it('shows a search failure and lets the reader retry', async () => {
+      installFakeApi(library, { catalogFailures: 1 });
+      const user = userEvent.setup();
+      render(<LibraryPage />);
+      await screen.findByRole('region', { name: 'Unread' });
+
+      const desk = await openDesk(user);
+      await user.click(within(desk).getByRole('button', { name: 'Find The Picture of Dorian Gray' }));
+      expect(await log(desk).findByRole('alert')).toBeTruthy();
+      expect(log(desk).getByRole('alert').textContent).toContain('temporarily unavailable');
+
+      await user.click(log(desk).getByRole('button', { name: 'Try searching again' }));
+      expect(await log(desk).findAllByRole('button', { name: 'Choose this edition' })).toHaveLength(2);
+    });
+
+    it('shows a book already in the collection and opens its entry', async () => {
+      installFakeApi(library);
+      const user = userEvent.setup();
+      render(<LibraryPage />);
+      await screen.findByRole('region', { name: 'Unread' });
+
+      const desk = await openDesk(user);
+      await user.click(within(desk).getByRole('button', { name: 'Show me a book I already have' }));
+      expect(await log(desk).findByText('Here is “Dracula” from your collection:')).toBeTruthy();
+      await user.click(log(desk).getByRole('button', { name: 'Open book' }));
+      expect(await screen.findByRole('dialog', { name: 'Dracula' })).toBeTruthy();
+    });
+
+    it('identifies an ambiguous deletion, asks which book, and deletes only after explicit confirmation', async () => {
+      const ambiguous = [
+        makeBook({ id: 'book-1', title: 'Dracula', author: 'Bram Stoker' }),
+        makeBook({ id: 'book-4', title: 'Dracula', author: 'Bram Stoker', isbn: '9780141439846', publication_date: '1992' }),
+      ];
+      const { calls } = installFakeApi(ambiguous);
+      const user = userEvent.setup();
+      render(<LibraryPage />);
+      await screen.findByRole('region', { name: 'Unread' });
+
+      const desk = await openDesk(user);
+      await user.type(within(desk).getByLabelText('Message to the librarian'), 'Delete Dracula');
+      await user.click(within(desk).getByRole('button', { name: 'Send' }));
+
+      expect(await log(desk).findByText('I found 2 books that could be “Dracula”. Which one did you mean?')).toBeTruthy();
+      expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
+      const removeButtons = log(desk).getAllByRole('button', { name: 'Remove this book' });
+      expect(removeButtons).toHaveLength(2);
+
+      await user.click(removeButtons[1]);
+      expect(await log(desk).findByText(/Shall I remove “Dracula” by Bram Stoker/)).toBeTruthy();
+      expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
+
+      await user.click(log(desk).getByRole('button', { name: 'Yes, remove it' }));
+      expect(await log(desk).findByText('“Dracula” has been removed from the library.')).toBeTruthy();
+      expect(calls.filter((call) => call.method === 'DELETE')).toEqual([
+        { method: 'DELETE', path: '/api/books/book-4', body: undefined },
+      ]);
+      expect(screen.getByRole('button', { name: 'Dracula by Bram Stoker. Unread.' })).toBeTruthy();
+    });
+
+    it('cancels a deletion and leaves the collection unchanged', async () => {
+      const { calls } = installFakeApi(library);
+      const user = userEvent.setup();
+      render(<LibraryPage />);
+      await screen.findByRole('region', { name: 'Unread' });
+
+      const desk = await openDesk(user);
+      await user.click(within(desk).getByRole('button', { name: 'I want to delete a book' }));
+      expect(await log(desk).findByText(/Which book would you like me to remove/)).toBeTruthy();
+      await user.type(within(desk).getByLabelText('Message to the librarian'), 'Jane Eyre');
+      await user.click(within(desk).getByRole('button', { name: 'Send' }));
+
+      expect(await log(desk).findByText(/Shall I remove “Jane Eyre”/)).toBeTruthy();
+      await user.click(log(desk).getByRole('button', { name: 'Keep the book' }));
+      expect(await log(desk).findByText('Very well, I shall leave your collection exactly as it is.')).toBeTruthy();
+      expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
+      expect(screen.getByRole('button', { name: 'Jane Eyre by Charlotte Brontë. Read.' })).toBeTruthy();
+    });
   });
 });

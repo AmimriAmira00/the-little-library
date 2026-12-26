@@ -21,6 +21,11 @@ export interface Book {
   publication_date: string | null;
   language: string | null;
   genre: string | null;
+  /** Provider of the edition imported through the librarian ("google_books" | "open_library"). */
+  source_provider: string | null;
+  source_id: string | null;
+  source_url: string | null;
+  categories: string[] | null;
   reading_status: ReadingStatus;
   created_at: string;
   updated_at: string;

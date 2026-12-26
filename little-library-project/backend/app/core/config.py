@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000"
     api_prefix: str = "/api"
     max_cover_bytes: int = 2 * 1024 * 1024
+    google_books_api_key: str = ""
 
     @field_validator("database_url")
     @classmethod

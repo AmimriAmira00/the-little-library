@@ -13,7 +13,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import CheckConstraint, DateTime, Index, String, Text, func, text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base
@@ -26,6 +26,13 @@ class Book(Base):
         CheckConstraint("char_length(btrim(title)) > 0", name="title_not_blank"),
         CheckConstraint("char_length(btrim(author)) > 0", name="author_not_blank"),
         Index("ix_books_reading_status", "reading_status"),
+        Index(
+            "uq_books_source_identity",
+            "source_provider",
+            "source_id",
+            unique=True,
+            postgresql_where=text("source_provider IS NOT NULL AND source_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -42,6 +49,11 @@ class Book(Base):
     language: Mapped[str | None] = mapped_column(String(64))
     genre: Mapped[str | None] = mapped_column(String(120))
     reading_status: Mapped[str] = mapped_column(String(16), nullable=False, default="unread", server_default="unread")
+    # Provenance of an edition imported through the librarian (Version 2).
+    source_provider: Mapped[str | None] = mapped_column(String(32))
+    source_id: Mapped[str | None] = mapped_column(String(120))
+    source_url: Mapped[str | None] = mapped_column(String(2048))
+    categories: Mapped[list[str] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()

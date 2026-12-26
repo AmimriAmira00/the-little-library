@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { AddBookForm } from '../components/book/AddBookForm';
 import { BookDetail } from '../components/book/BookDetail';
 import { DeleteConfirmation } from '../components/book/DeleteConfirmation';
+import { LibrarianDesk } from '../components/librarian/LibrarianDesk';
 import { BookcaseFrame } from '../components/library/BookcaseFrame';
 import { Bookshelf } from '../components/library/Bookshelf';
-import { LibrarianNotice } from '../components/library/LibrarianNotice';
 import { LibraryHeader } from '../components/library/LibraryHeader';
 import { LibraryLayout } from '../components/library/LibraryLayout';
 import { ErrorState } from '../components/ui/ErrorState';
@@ -27,6 +27,12 @@ interface Notice {
   text: string;
 }
 
+interface ShelfFlight {
+  book: Book;
+  from: DOMRect | null;
+  to: DOMRect | null;
+}
+
 /** Scrolls a book's spine into view once it has been rendered on its shelf. */
 function revealSpine(bookId: string): void {
   window.setTimeout(() => {
@@ -37,11 +43,11 @@ function revealSpine(bookId: string): void {
 }
 
 /**
- * The library: the one screen of Version 1. It owns which book is off the
+ * The library: the one screen of the collection. It owns which book is off the
  * shelf and which dialog is open; data lives in useBooks, visuals in components.
  */
 export function LibraryPage() {
-  const { books, phase, errorMessage, reload, createBook, updateBook, changeStatus, deleteBook } = useBooks();
+  const { books, phase, errorMessage, reload, createBook, adoptBook, updateBook, changeStatus, deleteBook } = useBooks();
 
   const [selection, setSelection] = useState<Selection | null>(null);
   const [formState, setFormState] = useState<FormState | null>(null);
@@ -49,6 +55,8 @@ export function LibraryPage() {
   const [isLibrarianOpen, setIsLibrarianOpen] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [flight, setFlight] = useState<ShelfFlight | null>(null);
+  const deskRef = useRef<HTMLDivElement>(null);
 
   const counts = useMemo(() => (phase === 'ready' ? countBooks(books) : null), [books, phase]);
   const selectedBook = selection ? (books.find((book) => book.id === selection.id) ?? null) : null;
@@ -110,6 +118,46 @@ export function LibraryPage() {
     setDeleteTarget(null);
     setSelection(null);
   };
+
+  // Animate a librarian-imported volume from her desk onto its new shelf.
+  useEffect(() => {
+    if (!flight || flight.to) return undefined;
+    const timer = window.setTimeout(() => {
+      const spine = document.querySelector<HTMLElement>(`[data-book-id="${flight.book.id}"]`);
+      if (!spine) {
+        setFlight(null);
+        setHighlightedId(flight.book.id);
+        return;
+      }
+      const rect = spine.getBoundingClientRect();
+      setFlight((current) => (current ? { ...current, to: rect } : null));
+    }, 90);
+    return () => window.clearTimeout(timer);
+  }, [flight]);
+
+  const handleLibrarianBookShelved = useCallback(
+    (book: Book) => {
+      const from = deskRef.current?.getBoundingClientRect() ?? null;
+      setIsLibrarianOpen(false);
+      setFlight({ book, from, to: null });
+      announce(`“${book.title}” was placed on the ${shelfTitle(book.reading_status)} shelf.`);
+    },
+    [announce],
+  );
+
+  const finishFlight = useCallback(() => {
+    if (!flight) return;
+    setHighlightedId(flight.book.id);
+    revealSpine(flight.book.id);
+    setFlight(null);
+  }, [flight]);
+
+  const handleOpenFromLibrarian = useCallback((book: Book) => {
+    const spine = document.querySelector<HTMLElement>(`[data-book-id="${book.id}"]`);
+    const origin = spine?.getBoundingClientRect() ?? deskRef.current?.getBoundingClientRect() ?? null;
+    setIsLibrarianOpen(false);
+    setSelection({ id: book.id, origin });
+  }, []);
 
   const emptyLibraryNotice =
     phase === 'ready' && books.length === 0 ? (
@@ -190,9 +238,42 @@ export function LibraryPage() {
 
       <AnimatePresence>
         {isLibrarianOpen && (
-          <LibrarianNotice key="librarian" onClose={() => setIsLibrarianOpen(false)} onAddBook={openAddForm} />
+          <LibrarianDesk
+            key="librarian"
+            books={books}
+            deskRef={deskRef}
+            onClose={() => setIsLibrarianOpen(false)}
+            onAdoptBook={adoptBook}
+            onDeleteBook={deleteBook}
+            onOpenBook={handleOpenFromLibrarian}
+            onBookShelved={handleLibrarianBookShelved}
+          />
         )}
       </AnimatePresence>
+
+      {flight?.from && flight.to && (
+        <motion.div
+          key={flight.book.id}
+          className="shelving-book"
+          aria-hidden="true"
+          initial={{
+            x: flight.from.left + flight.from.width / 2 - 17,
+            y: flight.from.top + flight.from.height / 2 - 56,
+            rotate: -12,
+            opacity: 0.95,
+          }}
+          animate={{
+            x: flight.to.left + flight.to.width / 2 - 17,
+            y: flight.to.top + 12,
+            rotate: 0,
+            opacity: 1,
+          }}
+          transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
+          onAnimationComplete={finishFlight}
+        >
+          {flight.book.title}
+        </motion.div>
+      )}
 
       <div className="notice-region" role="status" aria-live="polite">
         <AnimatePresence>

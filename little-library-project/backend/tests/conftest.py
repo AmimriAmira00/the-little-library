@@ -24,7 +24,9 @@ def _resolve_test_url() -> URL:
     explicit = os.environ.get("TEST_DATABASE_URL")
     if explicit:
         return make_url(normalise_database_url(explicit))
-    configured = make_url(Settings().database_url)
+    configured = make_url(os.environ.get("DATABASE_URL") or Settings().database_url)
+    if (configured.database or "").endswith("_test"):
+        return configured
     return configured.set(database=f"{configured.database}_test")
 
 

@@ -1,0 +1,28 @@
+# PostgreSQL for local development.
+#
+#   docker compose up -d        start the database
+#   docker compose down         stop it (data is kept in the named volume)
+#   docker compose down -v      stop it and delete the data
+#
+# Values come from .env (see .env.example); the defaults below match it.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: little-library-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-little_library}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - little_library_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-little_library}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  little_library_pgdata:

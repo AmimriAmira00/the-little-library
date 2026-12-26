@@ -1,0 +1,21 @@
+"""Dependency wiring: builds services for a request from one database session."""
+
+from fastapi import Depends
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.database.session import get_db
+from app.repositories.book_repository import BookRepository
+from app.repositories.cover_repository import CoverRepository
+from app.services.book_service import BookService
+from app.services.cover_service import CoverService
+
+
+def get_cover_service(session: Session = Depends(get_db)) -> CoverService:
+    return CoverService(CoverRepository(session), BookRepository(session), get_settings().max_cover_bytes)
+
+
+def get_book_service(session: Session = Depends(get_db)) -> BookService:
+    books = BookRepository(session)
+    covers = CoverService(CoverRepository(session), books, get_settings().max_cover_bytes)
+    return BookService(books, covers)

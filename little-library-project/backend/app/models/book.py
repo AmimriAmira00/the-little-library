@@ -1,0 +1,48 @@
+"""The Book model.
+
+Design notes for later versions:
+- UUID keys so notebook entries, attachments, tags and reading history can
+  reference books, and so ids can be created offline and synchronised.
+- ``reading_status`` is text plus a CHECK constraint (not a PostgreSQL enum) so
+  adding a status later only needs a constraint change.
+- ``publication_date`` is a partial ISO date ("1890", "1890-07", "1890-07-01"),
+  which is what bibliographic sources such as Open Library actually return.
+"""
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import CheckConstraint, DateTime, Index, String, Text, func, text
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.database.base import Base
+
+
+class Book(Base):
+    __tablename__ = "books"
+    __table_args__ = (
+        CheckConstraint("reading_status IN ('unread', 'reading', 'read')", name="reading_status_valid"),
+        CheckConstraint("char_length(btrim(title)) > 0", name="title_not_blank"),
+        CheckConstraint("char_length(btrim(author)) > 0", name="author_not_blank"),
+        Index("ix_books_reading_status", "reading_status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=text("gen_random_uuid()")
+    )
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    subtitle: Mapped[str | None] = mapped_column(String(300))
+    author: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    cover_image_url: Mapped[str | None] = mapped_column(String(2048))
+    isbn: Mapped[str | None] = mapped_column(String(13))
+    publisher: Mapped[str | None] = mapped_column(String(200))
+    publication_date: Mapped[str | None] = mapped_column(String(10))
+    language: Mapped[str | None] = mapped_column(String(64))
+    genre: Mapped[str | None] = mapped_column(String(120))
+    reading_status: Mapped[str] = mapped_column(String(16), nullable=False, default="unread", server_default="unread")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )

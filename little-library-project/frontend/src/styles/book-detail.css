@@ -1,0 +1,604 @@
+/* A book taken down from the shelf: the 3D volume, its covers and its catalogue card. */
+
+.book-detail {
+  --book-h: clamp(300px, 58vh, 456px);
+  --book-w: calc(var(--book-h) * 0.66);
+  --book-t: 46px;
+
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+}
+
+.book-detail__backdrop {
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 46% 56% at 32% 46%, rgba(255, 196, 120, 0.2), transparent 72%),
+    rgba(9, 5, 3, 0.9);
+}
+
+.book-detail__content {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(300px, 0.9fr) minmax(340px, 1.1fr);
+  align-items: center;
+  gap: 24px 60px;
+  width: min(1080px, 100%);
+  margin: auto;
+  padding: 84px 36px 44px;
+  /* Clicks on the empty area fall through to the backdrop and close the view. */
+  pointer-events: none;
+}
+
+.book-detail__content > * {
+  pointer-events: auto;
+}
+
+.book-detail__return {
+  position: absolute;
+  top: 22px;
+  left: 36px;
+}
+
+.book-detail__stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+}
+
+/* ---------- The 3D book ---------- */
+
+.book3d-scene {
+  width: var(--book-w);
+  height: var(--book-h);
+  perspective: 1700px;
+}
+
+.book3d {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  cursor: pointer;
+  will-change: transform;
+}
+
+.book3d__face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.book3d__face--front {
+  border-radius: 2px 5px 5px 2px;
+  transform: translateZ(calc(var(--book-t) / 2));
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+
+.book3d__face--back {
+  border-radius: 5px 2px 2px 5px;
+  transform: rotateY(180deg) translateZ(calc(var(--book-t) / 2));
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+
+.book3d__face--spine {
+  left: calc(50% - var(--book-t) / 2);
+  right: auto;
+  width: var(--book-t);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 0;
+  color: var(--ink);
+  background-color: var(--cloth);
+  background-image:
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.5),
+      rgba(255, 255, 255, 0.14) 28%,
+      rgba(0, 0, 0, 0.05) 60%,
+      rgba(0, 0, 0, 0.5)
+    ),
+    var(--texture-leather);
+  background-size:
+    100% 100%,
+    260px auto;
+  background-blend-mode: normal, overlay;
+  transform: rotateY(-90deg) translateZ(calc(var(--book-w) / 2));
+}
+
+.book3d__face--spine span {
+  max-height: 100%;
+  overflow: hidden;
+  writing-mode: vertical-rl;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Fore-edge: the pages. */
+.book3d__face--pages {
+  top: 4px;
+  bottom: 4px;
+  left: calc(50% - var(--book-t) / 2 + 3px);
+  right: auto;
+  width: calc(var(--book-t) - 6px);
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.25), transparent 30%, transparent 70%, rgba(0, 0, 0, 0.25)),
+    repeating-linear-gradient(90deg, #f1e6c8 0 1px, #d8c8a0 1px 2.5px);
+  transform: rotateY(90deg) translateZ(calc(var(--book-w) / 2 - 4px));
+}
+
+.book-detail__shadow {
+  width: calc(var(--book-w) * 0.92);
+  height: 26px;
+  margin-top: -12px;
+  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.75), transparent 70%);
+  filter: blur(5px);
+}
+
+/* ---------- Covers ---------- */
+
+.cover,
+.back-cover {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* Hinge and sheen over whatever the cover shows. */
+.cover::after,
+.back-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.5) 0,
+    rgba(255, 255, 255, 0.14) 3.5%,
+    rgba(0, 0, 0, 0.2) 6%,
+    rgba(255, 255, 255, 0.05) 9%,
+    transparent 17%,
+    transparent 84%,
+    rgba(0, 0, 0, 0.2) 100%
+  );
+  pointer-events: none;
+}
+
+.back-cover::after {
+  transform: scaleX(-1);
+}
+
+.cover--image {
+  background: var(--cloth);
+}
+
+.cover--image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+}
+
+.cover--cloth,
+.back-cover {
+  color: var(--ink);
+  background-color: var(--cloth);
+  background-image:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.28)),
+    var(--texture-leather);
+  background-size:
+    100% 100%,
+    300px auto;
+  background-blend-mode: normal, overlay;
+}
+
+.cover--cloth {
+  display: flex;
+  padding: 8% 8% 8% 11%;
+}
+
+/* Gilt double frame */
+.cover__frame {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  padding: 13% 9% 10%;
+  border: 2px solid currentColor;
+  outline: 1px solid currentColor;
+  outline-offset: -8px;
+  text-align: center;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+}
+
+.cover__ornament {
+  flex: none;
+  width: 62%;
+  height: auto;
+  opacity: 0.9;
+}
+
+.cover__ornament--foot {
+  width: 40%;
+  margin-top: auto;
+}
+
+.cover__title {
+  margin-top: 10%;
+  font-family: var(--font-display);
+  font-size: calc(var(--book-w) * 0.105);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+}
+
+.cover__title[data-size='md'] {
+  font-size: calc(var(--book-w) * 0.086);
+}
+
+.cover__title[data-size='sm'] {
+  font-size: calc(var(--book-w) * 0.068);
+}
+
+.cover__title[data-size='xs'] {
+  font-size: calc(var(--book-w) * 0.055);
+}
+
+.cover__subtitle {
+  margin-top: 5%;
+  font-size: calc(var(--book-w) * 0.052);
+  font-style: italic;
+  line-height: 1.25;
+  opacity: 0.92;
+}
+
+.cover__author {
+  margin-top: 6%;
+  font-family: var(--font-engraved);
+  font-size: calc(var(--book-w) * 0.046);
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.back-cover {
+  display: flex;
+  flex-direction: column;
+  gap: 5%;
+  padding: 11% 13% 8% 10%;
+}
+
+.back-cover__ornament {
+  flex: none;
+  align-self: center;
+  width: 46%;
+  height: auto;
+  opacity: 0.85;
+}
+
+.back-cover__blurb {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  font-size: clamp(0.8rem, calc(var(--book-w) * 0.054), 1.02rem);
+  line-height: 1.42;
+  white-space: pre-line;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+  -webkit-mask-image: linear-gradient(180deg, #000 84%, transparent);
+  mask-image: linear-gradient(180deg, #000 84%, transparent);
+}
+
+.back-cover__blurb--empty {
+  font-style: italic;
+  opacity: 0.75;
+}
+
+.back-cover__foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: var(--font-engraved);
+  font-size: 0.56rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.back-cover__isbn {
+  flex: none;
+  padding: 4px 7px 2px;
+  border-radius: 1px;
+  color: #1c120a;
+  background: #f4ecd8;
+  font-family: var(--font-type);
+  font-size: 0.6rem;
+  letter-spacing: 0;
+  text-shadow: none;
+}
+
+/* ---------- Catalogue card ---------- */
+
+.catalogue-card {
+  position: relative;
+  padding: 32px 36px 46px;
+  border-radius: 3px;
+  color: var(--ink-900);
+  color-scheme: light;
+  background:
+    linear-gradient(180deg, rgba(248, 239, 217, 0.93), rgba(232, 214, 176, 0.93)),
+    var(--texture-parchment) center / cover;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 0 0 1px rgba(74, 53, 33, 0.4),
+    0 20px 44px rgba(0, 0, 0, 0.65);
+}
+
+/* The hole a card-drawer rod would pass through. */
+.catalogue-card::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #150d07;
+  box-shadow:
+    inset 0 2px 3px rgba(0, 0, 0, 0.85),
+    0 1px 0 rgba(255, 255, 255, 0.45);
+  transform: translateX(-50%);
+}
+
+.catalogue-card__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  font-family: var(--font-engraved);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--ink-500);
+}
+
+.catalogue-card__title {
+  margin-top: 10px;
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 3.3vw, 2.6rem);
+  font-weight: 700;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+.catalogue-card__subtitle {
+  margin-top: 6px;
+  font-size: 1.14rem;
+  font-style: italic;
+  line-height: 1.3;
+  color: var(--ink-700);
+}
+
+.catalogue-card__author {
+  margin-top: 10px;
+  font-size: 1.2rem;
+}
+
+.catalogue-card__facts {
+  display: grid;
+  gap: 7px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(74, 53, 33, 0.35);
+}
+
+.catalogue-card__fact {
+  display: grid;
+  grid-template-columns: 7.2em minmax(0, 1fr);
+  align-items: baseline;
+  gap: 14px;
+}
+
+.catalogue-card__fact dt {
+  font-family: var(--font-engraved);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-500);
+}
+
+.catalogue-card__fact dd {
+  font-family: var(--font-type);
+  font-size: 0.95rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.catalogue-card__blurb {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(74, 53, 33, 0.35);
+}
+
+.catalogue-card__blurb summary {
+  min-height: 32px;
+  font-family: var(--font-engraved);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-700);
+  cursor: pointer;
+}
+
+.catalogue-card__blurb summary:focus-visible {
+  outline-color: var(--oxblood-500);
+}
+
+.catalogue-card__blurb p {
+  max-height: 11.5em;
+  margin-top: 6px;
+  overflow-y: auto;
+  line-height: 1.45;
+  white-space: pre-line;
+}
+
+.catalogue-card .status-picker {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(74, 53, 33, 0.35);
+}
+
+.catalogue-card__note {
+  min-height: 1.5em;
+  margin-top: 8px;
+  font-size: 0.98rem;
+  font-style: italic;
+  color: var(--ink-700);
+}
+
+.catalogue-card__note--error {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--oxblood-500);
+}
+
+.catalogue-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+/* ---------- Shelf picker (also used by the form) ---------- */
+
+.status-picker__legend {
+  margin-bottom: 9px;
+  font-family: var(--font-engraved);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-700);
+}
+
+.status-picker__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.status-option {
+  position: relative;
+  display: inline-flex;
+}
+
+.status-option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.status-option__face {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7em;
+  min-height: 44px;
+  padding: 0 15px;
+  border: 1px solid rgba(74, 53, 33, 0.5);
+  border-radius: 2px;
+  background: rgba(255, 252, 242, 0.35);
+  font-family: var(--font-engraved);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.status-option input:hover + .status-option__face {
+  background: rgba(74, 53, 33, 0.12);
+}
+
+.status-option input:checked + .status-option__face {
+  border-color: var(--ink-900);
+  color: var(--parchment-50);
+  background: var(--ink-900);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+}
+
+.status-option input:focus-visible + .status-option__face {
+  outline: 2px solid var(--oxblood-500);
+  outline-offset: 2px;
+}
+
+/* ---------- Narrow screens: book above, card below ---------- */
+
+@media (max-width: 860px) {
+  .book-detail {
+    --book-h: clamp(250px, 42vh, 340px);
+    --book-t: 34px;
+  }
+
+  .book-detail__content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+    margin: 0 auto;
+    padding: 76px 14px 28px;
+  }
+
+  .book-detail__return {
+    top: 16px;
+    left: 14px;
+  }
+
+  .book-detail__stage {
+    gap: 16px;
+  }
+
+  .catalogue-card {
+    padding: 24px 20px 42px;
+  }
+
+  .catalogue-card__fact {
+    grid-template-columns: 6.4em minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .catalogue-card__actions .btn {
+    flex: 1 1 auto;
+  }
+
+  .status-option {
+    flex: 1 1 auto;
+  }
+
+  .status-option__face {
+    width: 100%;
+    justify-content: center;
+    padding: 0 10px;
+  }
+}

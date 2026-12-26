@@ -1,0 +1,425 @@
+/* The room: backdrop, header beam, hall, floor, footer and notices. */
+
+.library {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip;
+}
+
+/* The library hall, seen dimly behind the bookcase. */
+.library__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 55% 40% at 50% 0%, rgba(255, 186, 104, 0.2), transparent 70%),
+    radial-gradient(ellipse at center, transparent 40%, rgba(0, 0, 0, 0.62) 100%),
+    linear-gradient(180deg, rgba(12, 7, 4, 0.42) 0%, rgba(12, 7, 4, 0.62) 50%, rgba(8, 5, 3, 0.9) 100%),
+    var(--image-hall) center top / cover no-repeat,
+    var(--walnut-900);
+}
+
+/* ---------- Header ---------- */
+
+.library-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background:
+    linear-gradient(180deg, rgba(22, 12, 6, 0.74), rgba(14, 8, 4, 0.9)),
+    var(--texture-wood) center / 760px auto;
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.9),
+    0 10px 26px rgba(0, 0, 0, 0.6);
+}
+
+/* Brass inlay along the lower edge of the beam. */
+.library-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--brass-600) 10%,
+    var(--brass-300) 50%,
+    var(--brass-600) 90%,
+    transparent
+  );
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.library-header__inner {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  grid-template-areas: 'brand nav overview actions';
+  align-items: center;
+  gap: 8px 26px;
+  max-width: 1380px;
+  min-height: 78px;
+  margin: 0 auto;
+  padding: 10px 24px 12px;
+}
+
+.brand {
+  grid-area: brand;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  text-decoration: none;
+}
+
+.brand__crest {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.6));
+}
+
+.brand__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.brand__name {
+  font-family: var(--font-display);
+  font-size: 1.72rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  color: var(--brass-200);
+  text-shadow:
+    0 1px 0 #000,
+    0 0 18px rgba(255, 190, 110, 0.28);
+}
+
+.brand__tagline {
+  margin-top: 5px;
+  font-family: var(--font-engraved);
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--brass-500);
+}
+
+.shelf-nav {
+  grid-area: nav;
+}
+
+.shelf-nav ul {
+  display: flex;
+  gap: 2px;
+}
+
+.shelf-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  min-height: 44px;
+  padding: 0 0.9em;
+  border-bottom: 2px solid transparent;
+  font-family: var(--font-engraved);
+  font-size: 0.74rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--parchment-200);
+  transition:
+    color 0.15s,
+    border-color 0.15s;
+}
+
+.shelf-nav a:hover {
+  color: var(--brass-200);
+  border-bottom-color: var(--brass-500);
+}
+
+/* Collection overview: an engraved brass plate. */
+.overview {
+  grid-area: overview;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 16px 5px;
+  border: 1px solid #4b3610;
+  border-radius: 2px;
+  color: #2a1b08;
+  background:
+    radial-gradient(circle at 6px 50%, rgba(60, 40, 10, 0.75) 0 1.6px, transparent 2px),
+    radial-gradient(circle at calc(100% - 6px) 50%, rgba(60, 40, 10, 0.75) 0 1.6px, transparent 2px),
+    linear-gradient(180deg, #ecd493 0%, #c9a856 45%, #a5832f 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 2px 5px rgba(0, 0, 0, 0.55);
+  font-family: var(--font-engraved);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.overview > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.overview__total {
+  flex-direction: row-reverse;
+  padding-right: 14px;
+  border-right: 1px solid rgba(60, 40, 10, 0.45);
+}
+
+.overview dt {
+  display: flex;
+  align-items: center;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.overview dd {
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.overview__total dd {
+  font-size: 1.15rem;
+}
+
+.library-actions {
+  grid-area: actions;
+  display: flex;
+  gap: 10px;
+}
+
+/* ---------- Hall, floor, footer ---------- */
+
+.library__main {
+  position: relative;
+  flex: 1;
+  padding: 0 24px;
+}
+
+.library__hall {
+  position: relative;
+  height: clamp(64px, 13vh, 140px);
+}
+
+/* Pools of lamplight either side of the bookcase. */
+.library__sconce {
+  position: absolute;
+  top: 10px;
+  width: 300px;
+  height: 300px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 196, 120, 0.2), rgba(255, 170, 90, 0.07) 42%, transparent 68%);
+  pointer-events: none;
+}
+
+.library__sconce--left {
+  left: calc(50% - 890px);
+}
+
+.library__sconce--right {
+  right: calc(50% - 890px);
+}
+
+.library__floor {
+  height: 96px;
+  background: radial-gradient(ellipse 58% 100% at 50% 0, rgba(0, 0, 0, 0.7), transparent 72%);
+}
+
+.library__footer {
+  padding: 4px 24px 30px;
+  text-align: center;
+  font-family: var(--font-engraved);
+  font-size: 0.62rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--brass-600);
+}
+
+/* ---------- Passing notices ---------- */
+
+.notice-region {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 26px;
+  z-index: 70;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px;
+  pointer-events: none;
+}
+
+.notice {
+  max-width: 560px;
+  padding: 11px 20px 10px;
+  border-radius: 2px;
+  color: var(--ink-900);
+  background:
+    linear-gradient(180deg, rgba(248, 239, 217, 0.94), rgba(230, 211, 170, 0.94)),
+    var(--texture-parchment) center / cover;
+  box-shadow:
+    0 0 0 1px var(--brass-600),
+    0 10px 28px rgba(0, 0, 0, 0.65);
+  font-style: italic;
+  text-align: center;
+}
+
+/* ---------- Narrower screens ---------- */
+
+@media (max-width: 1279px) {
+  .library-header__inner {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      'brand actions'
+      'nav overview';
+    min-height: 0;
+  }
+
+  .shelf-nav ul {
+    margin-left: -0.9em;
+  }
+}
+
+@media (max-width: 720px) {
+  /* The name plate scrolls away; the shelf tabs stay pinned. */
+  .library-header {
+    top: calc(-1 * var(--brand-row-h));
+  }
+
+  .library-header__inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'brand overview'
+      'nav nav';
+    gap: 0 10px;
+    padding: 0 12px 2px;
+  }
+
+  .brand {
+    height: var(--brand-row-h);
+    gap: 10px;
+  }
+
+  .brand__crest {
+    width: 36px;
+    height: 36px;
+  }
+
+  .brand__name {
+    font-size: 1.28rem;
+  }
+
+  .brand__tagline {
+    margin-top: 3px;
+    font-size: 0.5rem;
+    letter-spacing: 0.26em;
+  }
+
+  .overview {
+    gap: 8px;
+    padding: 4px 11px 3px;
+  }
+
+  .overview__total {
+    padding-right: 8px;
+  }
+
+  .overview__total dt {
+    display: none;
+  }
+
+  .overview dd {
+    font-size: 0.82rem;
+  }
+
+  .overview__total dd {
+    font-size: 0.95rem;
+  }
+
+  .overview > div {
+    gap: 4px;
+  }
+
+  .shelf-nav ul {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin-left: 0;
+  }
+
+  .shelf-nav a {
+    justify-content: center;
+    width: 100%;
+    padding: 0 0.3em;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+  }
+
+  /* Actions move to a bar within thumb's reach. */
+  .library-actions {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: 1fr 1.5fr;
+    gap: 8px;
+    padding: 9px 12px calc(9px + env(safe-area-inset-bottom, 0px));
+    background:
+      linear-gradient(180deg, rgba(22, 12, 6, 0.8), rgba(12, 7, 3, 0.94)),
+      var(--texture-wood) center / 760px auto;
+    box-shadow:
+      inset 0 1px 0 rgba(207, 174, 94, 0.55),
+      0 -8px 22px rgba(0, 0, 0, 0.6);
+  }
+
+  .library-actions .btn {
+    padding-left: 0.6em;
+    padding-right: 0.6em;
+    font-size: 0.66rem;
+    letter-spacing: 0.08em;
+  }
+
+  .library__main {
+    padding: 0 6px;
+  }
+
+  .library__hall {
+    height: 26px;
+  }
+
+  .library__sconce {
+    display: none;
+  }
+
+  .library__floor {
+    height: 40px;
+  }
+
+  .library__footer {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .notice-region {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+}

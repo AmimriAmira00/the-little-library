@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Next.js host
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Vite host
+frontend/dist/
+
+# Python backend
+backend/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Tools and OS
+coverage/
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/

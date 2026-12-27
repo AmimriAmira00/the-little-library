@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bookreel — the library you own</title>
+<meta name="description" content="A real 3D library shelf for your books. Add a book by name, get its cover and its colour, log it, rate it." />
+<link rel="stylesheet" href="styles.css" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141a20'/%3E%3Crect x='7' y='8' width='5' height='16' rx='1' fill='%2300e054'/%3E%3Crect x='14' y='6' width='5' height='18' rx='1' fill='%2340bcf4'/%3E%3Crect x='21' y='10' width='5' height='14' rx='1' fill='%23ff8000'/%3E%3C/svg%3E" />
+</head>
+<body>
+
+<!-- ══════════════════════════ top bar ══════════════════════════ -->
+<header class="bar">
+  <a class="brand" href="#" id="brand">
+    <span class="logo-dots"><i></i><i></i><i></i></span>
+    <span class="brand-name">Bookreel</span>
+  </a>
+
+  <div class="bar-search">
+    <svg viewBox="0 0 24 24" class="i" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>
+    <input id="q" type="search" aria-label="Search the shelf" placeholder="Search the shelf…" autocomplete="off" spellcheck="false" />
+    <kbd>/</kbd>
+  </div>
+
+  <div class="bar-tools">
+    <div class="chips" id="filters">
+      <button class="chip is-active" data-filter="all">All</button>
+      <button class="chip" data-filter="read">Read</button>
+      <button class="chip" data-filter="reading">Reading</button>
+      <button class="chip" data-filter="tbr">To read</button>
+      <button class="chip" data-filter="unlogged">Unlogged</button>
+    </div>
+
+    <label class="sel" title="Sort the shelf">
+      <select id="sort" aria-label="Sort books">
+        <option value="title">A–Z title</option>
+        <option value="author">A–Z author</option>
+        <option value="rating">Highest rated</option>
+        <option value="recent">Recently logged</option>
+        <option value="thick">Thickness</option>
+        <option value="colour">Colour</option>
+        <option value="shuffle">Shuffle</option>
+      </select>
+    </label>
+
+    <button class="btn btn-primary" id="btn-add">
+      <svg viewBox="0 0 24 24" class="i"><path d="M12 5v14M5 12h14"/></svg>
+      Add book
+    </button>
+
+    <div class="icon-group">
+      <button class="icon-btn" data-panel="diary" title="Diary">
+        <svg viewBox="0 0 24 24" class="i"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 7h7M8 11h7M8 15h4"/></svg>
+      </button>
+      <button class="icon-btn" data-panel="lists" title="Lists">
+        <svg viewBox="0 0 24 24" class="i"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      </button>
+      <button class="icon-btn" data-panel="stats" title="Stats">
+        <svg viewBox="0 0 24 24" class="i"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>
+      </button>
+      <button class="icon-btn" data-panel="settings" title="Settings and AI providers" aria-label="Settings and AI providers">
+        <svg viewBox="0 0 24 24" class="i"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- ══════════════════════════ the library ══════════════════════════ -->
+<main class="library" id="library">
+  <div class="room" id="room">
+    <div class="spotlight"></div>
+    <div class="room-inner" id="room-inner">
+      <div class="case" id="case"></div>
+    </div>
+    <div class="floor"></div>
+    <div class="vignette"></div>
+  </div>
+
+  <div class="hud">
+    <div class="hud-left" id="hud-left"></div>
+    <div class="hud-right" id="hud-right">drag to look around · click a spine to open it</div>
+  </div>
+
+  <div class="empty-state" id="empty-state" hidden>
+    <h2 id="empty-title">The shelf is empty</h2>
+    <p id="empty-text">Add a book by name and it arrives with its cover, its colour and a description — or point Bookreel at your documents folder.</p>
+    <div class="empty-actions">
+      <button class="btn btn-primary" id="empty-add">Add a book</button>
+      <button class="btn btn-ghost" id="empty-clear" hidden>Clear the search</button>
+      <button class="btn btn-ghost" data-panel="settings">Connect a folder</button>
+    </div>
+  </div>
+</main>
+
+<!-- ══════════════════════════ side panel (drawer) ══════════════════════════ -->
+<div class="drawer-scrim" id="panel-scrim" hidden>
+  <aside class="panel-drawer" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+    <div class="drawer-head">
+      <h2 id="panel-title">Diary</h2>
+      <button class="icon-btn" id="panel-close" aria-label="Close">
+        <svg viewBox="0 0 24 24" class="i"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="panel-body" id="panel-body"></div>
+  </aside>
+</div>
+
+<!-- ══════════════════════════ book detail ══════════════════════════ -->
+<div class="modal-scrim" id="book-scrim" hidden>
+  <div class="book-modal" role="dialog" aria-modal="true" aria-labelledby="bm-title">
+    <button class="modal-close" id="book-close" aria-label="Close">
+      <svg viewBox="0 0 24 24" class="i"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+
+    <div class="bm-grid">
+      <div class="bm-left">
+        <div class="cover-stage">
+          <div class="cover-3d" id="bm-cover"></div>
+        </div>
+        <div class="bm-file" id="bm-file"></div>
+        <div class="cover-tools" id="bm-cover-tools"></div>
+      </div>
+
+      <div class="bm-right">
+        <h2 id="bm-title">—</h2>
+        <div class="bm-sub" id="bm-subtitle"></div>
+        <div class="bm-author" id="bm-author"></div>
+        <div class="bm-meta" id="bm-meta"></div>
+        <p class="bm-desc" id="bm-desc"></p>
+
+        <div class="rate-row">
+          <div class="stars" id="bm-stars" role="slider" aria-label="Rating" tabindex="0"></div>
+          <button class="like" id="bm-like" aria-label="Like">
+            <svg viewBox="0 0 24 24" class="i"><path d="M12 20s-7-4.35-7-9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7 3.5c0 5.15-7 9.5-7 9.5z"/></svg>
+          </button>
+        </div>
+
+        <div class="status-row" id="bm-status"></div>
+
+        <div class="bm-actions">
+          <button class="btn btn-primary" id="bm-log">Review or log</button>
+          <button class="btn btn-ghost" id="bm-add-list">Add to list</button>
+          <button class="btn btn-ghost" id="bm-edit">Edit</button>
+          <button class="btn btn-danger" id="bm-delete">Delete</button>
+          <a class="btn btn-ghost" id="bm-open" target="_blank" rel="noreferrer">Open file</a>
+        </div>
+
+        <form class="log-form" id="bm-log-form" hidden>
+          <div class="log-row">
+            <label class="field"><span>Read on</span><input type="date" id="bm-date" /></label>
+            <label class="check"><input type="checkbox" id="bm-reread" /> Reread</label>
+            <label class="check"><input type="checkbox" id="bm-liked" /> Like</label>
+          </div>
+          <textarea id="bm-review" rows="4" placeholder="What did it do to you?"></textarea>
+          <div class="log-row end">
+            <button type="button" class="btn btn-ghost sm" id="bm-log-cancel">Cancel</button>
+            <button type="submit" class="btn btn-primary sm">Save entry</button>
+          </div>
+        </form>
+
+        <form class="edit-form" id="bm-edit-form" hidden>
+          <div class="field-row">
+            <label class="field"><span>Title</span><input id="ed-title" /></label>
+            <label class="field"><span>Author</span><input id="ed-author" /></label>
+          </div>
+          <div class="field-row">
+            <label class="field"><span>Subtitle</span><input id="ed-subtitle" /></label>
+            <label class="field"><span>Year</span><input id="ed-year" /></label>
+            <label class="field"><span>Pages</span><input id="ed-pages" /></label>
+          </div>
+          <label class="field"><span>Genres (comma separated)</span><input id="ed-genres" /></label>
+          <label class="field"><span>Description</span><textarea id="ed-desc" rows="3"></textarea></label>
+          <div class="field-row">
+            <label class="field"><span>Cover image URL (optional)</span><input id="ed-cover" placeholder="https://…/cover.jpg" /></label>
+            <label class="field"><span>Spine colour</span><input id="ed-spine" type="color" /></label>
+          </div>
+          <div class="log-row end">
+            <button type="button" class="btn btn-ghost sm" id="bm-edit-cancel">Cancel</button>
+            <button type="submit" class="btn btn-primary sm">Save changes</button>
+          </div>
+        </form>
+
+        <section class="clerk-block">
+          <div class="clerk-block-head">
+            <div class="clerk-title">
+              <span class="clerk-orb sm"></span>
+              <h3>Ask the clerk about this book</h3>
+            </div>
+            <button class="btn btn-ghost sm" id="bm-ai">Describe it</button>
+          </div>
+          <p class="clerk-scope">Only answers about books in your library. No general questions, no web.</p>
+          <div id="bm-ai-out" class="ai-out"></div>
+        </section>
+
+        <section class="excerpt-block" id="bm-excerpt-wrap" hidden>
+          <button class="link" id="bm-excerpt-toggle">Read the opening pages →</button>
+          <pre id="bm-excerpt" hidden></pre>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════ add book ══════════════════════════ -->
+<div class="modal-scrim" id="add-scrim" hidden>
+  <div class="mini-modal wide" role="dialog" aria-modal="true" aria-labelledby="add-title">
+    <button class="modal-close" id="add-close" aria-label="Close">
+      <svg viewBox="0 0 24 24" class="i"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <h2 id="add-title">Add a book</h2>
+    <p class="hint">Type a name. Bookreel finds the cover, samples its main colour for the spine and writes a short description.</p>
+
+    <form id="add-form" class="add-form">
+      <input id="add-name" placeholder="Book name — e.g. The Left Hand of Darkness" autocomplete="off" required />
+      <input id="add-author" placeholder="Author (optional)" autocomplete="off" />
+      <button class="btn btn-primary" type="submit" id="add-submit">Find it</button>
+    </form>
+
+    <div class="add-offline">
+      <button class="link" id="add-offline-toggle">No connection? Add it by hand →</button>
+      <div id="add-offline-form" hidden>
+        <textarea id="add-offline-desc" rows="3" placeholder="Short description (optional)"></textarea>
+        <button class="btn btn-ghost sm" id="add-offline-save">Create book without lookup</button>
+      </div>
+    </div>
+
+    <div id="add-results" class="add-results"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════ list picker ══════════════════════════ -->
+<div class="modal-scrim" id="picker-scrim" hidden>
+  <div class="mini-modal" role="dialog" aria-modal="true">
+    <button class="modal-close" id="picker-close" aria-label="Close">
+      <svg viewBox="0 0 24 24" class="i"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <h2 id="picker-title">Add to list</h2>
+    <div id="picker-body" class="picker-body"></div>
+  </div>
+</div>
+
+<div id="toasts" class="toasts"></div>
+<script src="app.js"></script>
+</body>
+</html>

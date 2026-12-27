@@ -1,0 +1,470 @@
+{
+  "Mary Shelley - Frankenstein": {
+    "title": "Frankenstein; or, The Modern Prometheus",
+    "author": "Mary Shelley",
+    "year": "1818",
+    "pages": "280",
+    "genres": [
+      "Gothic",
+      "Science fiction",
+      "Romanticism"
+    ],
+    "summary": "Victor Frankenstein assembles a living being from dead matter, is horrified by what he has made, and abandons it. The creature educates itself in secret, reads Paradise Lost, and asks its maker only for company — and when it is refused, it teaches Victor what abandonment costs. Written when Shelley was eighteen, it is the founding text of science fiction and a long argument about responsibility.",
+    "themes": [
+      "Creation and abandonment",
+      "Ambition without ethics",
+      "Solitude and language",
+      "Judgment by appearance"
+    ],
+    "tone": "gothic, mournful, feverish",
+    "similar": [
+      {
+        "title": "The Picture of Dorian Gray",
+        "author": "Oscar Wilde"
+      },
+      {
+        "title": "Dracula",
+        "author": "Bram Stoker"
+      },
+      {
+        "title": "Never Let Me Go",
+        "author": "Kazuo Ishiguro"
+      }
+    ],
+    "opening": "You will rejoice to hear that no disaster has accompanied the commencement of an enterprise which you have regarded with such evil forebodings.",
+    "funFact": "The 1818 first edition was published anonymously, with a preface by Percy Shelley that led many readers to assume he had written it.",
+    "confidence": "high"
+  },
+  "Herman Melville - Moby-Dick": {
+    "title": "Moby-Dick; or, The Whale",
+    "author": "Herman Melville",
+    "year": "1851",
+    "pages": "720",
+    "genres": [
+      "Adventure",
+      "Epic",
+      "American classic"
+    ],
+    "summary": "Ishmael ships on the Pequod and discovers its captain has signed on for one thing only: a white whale that took his leg. Between chapters of the hunt, Melville stops to explain whales, rope, the colour white and the souls of men. It is encyclopaedic, deliberately strange, funnier than its reputation, and it ends the way obsession always ends.",
+    "themes": [
+      "Obsession",
+      "Nature as unknowable",
+      "Fate and free will",
+      "Class and crew"
+    ],
+    "tone": "grandiose, digressive, comic, doom-laden",
+    "similar": [
+      {
+        "title": "The Old Man and the Sea",
+        "author": "Ernest Hemingway"
+      },
+      {
+        "title": "In the Heart of the Sea",
+        "author": "Nathaniel Philbrick"
+      },
+      {
+        "title": "Blood Meridian",
+        "author": "Cormac McCarthy"
+      }
+    ],
+    "opening": "Call me Ishmael.",
+    "funFact": "It sold roughly 3,000 copies in Melville's lifetime and was out of print when he died; the Melville revival of the 1920s made it the canonical American novel.",
+    "confidence": "high"
+  },
+  "Jane Austen - Pride and Prejudice": {
+    "title": "Pride and Prejudice",
+    "author": "Jane Austen",
+    "year": "1813",
+    "pages": "380",
+    "genres": [
+      "Romance",
+      "Comedy of manners",
+      "Regency"
+    ],
+    "summary": "Elizabeth Bennet has wit, opinions and a very small inheritance; Mr Darcy has ten thousand a year and no manners. Their four hundred pages of mutual misreading are the most quoted courtship in English fiction, and the pleasure is watching two intelligent people learn to edit themselves.",
+    "themes": [
+      "First impressions",
+      "Money and marriage",
+      "Class and propriety",
+      "Self-knowledge"
+    ],
+    "tone": "dry, warm, sharply funny",
+    "similar": [
+      {
+        "title": "Emma",
+        "author": "Jane Austen"
+      },
+      {
+        "title": "Jane Eyre",
+        "author": "Charlotte Bronte"
+      },
+      {
+        "title": "Bridget Jones's Diary",
+        "author": "Helen Fielding"
+      }
+    ],
+    "opening": "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.",
+    "funFact": "Austen called it \"my own darling child\"; it was published anonymously, credited only to \"the author of Sense and Sensibility\".",
+    "confidence": "high"
+  },
+  "Bram Stoker - Dracula": {
+    "title": "Dracula",
+    "author": "Bram Stoker",
+    "year": "1897",
+    "pages": "420",
+    "genres": [
+      "Gothic horror",
+      "Epistolary",
+      "Victorian"
+    ],
+    "summary": "Told in letters, diaries, telegrams and newspaper cuttings: a young solicitor's business trip to a Carpathian castle, a ship that runs aground at Whitby with a dead man lashed to the wheel, and the small committee of very modern people who decide to fight back with typewriters, blood transfusions and knives.",
+    "themes": [
+      "Technology versus the archaic",
+      "Contagion and fear of the foreign",
+      "Gender and propriety",
+      "Record-keeping as defence"
+    ],
+    "tone": "claustrophobic, procedural, dread-soaked",
+    "similar": [
+      {
+        "title": "Frankenstein",
+        "author": "Mary Shelley"
+      },
+      {
+        "title": "The Turn of the Screw",
+        "author": "Henry James"
+      },
+      {
+        "title": "Carmilla",
+        "author": "Sheridan Le Fanu"
+      }
+    ],
+    "opening": "3 May. Bistritz. — Left Munich at 8:35 P.M., on 1st May, arriving at Vienna early next morning.",
+    "funFact": "Stoker worked for years as business manager at the Lyceum Theatre for actor Henry Irving; the novel's stage-ready structure and the character's courtly manner are usually traced back to him.",
+    "confidence": "high"
+  },
+  "H. G. Wells - The Time Machine": {
+    "title": "The Time Machine",
+    "author": "H. G. Wells",
+    "year": "1895",
+    "pages": "120",
+    "genres": [
+      "Science fiction",
+      "Victorian",
+      "Novella"
+    ],
+    "summary": "An inventor rides his machine to the year 802,701 and finds humanity split into two species: the gentle, childlike Eloi on the surface and the Morlocks who keep them in the dark. The first great time-travel story is really about class, entropy and the death of the sun.",
+    "themes": [
+      "Class as biology",
+      "Entropy and deep time",
+      "Progress as regression",
+      "Evolution without mercy"
+    ],
+    "tone": "wondrous, then bleak",
+    "similar": [
+      {
+        "title": "The War of the Worlds",
+        "author": "H. G. Wells"
+      },
+      {
+        "title": "A Connecticut Yankee in King Arthur's Court",
+        "author": "Mark Twain"
+      },
+      {
+        "title": "The Left Hand of Darkness",
+        "author": "Ursula K. Le Guin"
+      }
+    ],
+    "opening": "The Time Traveller (for so it will be convenient to speak of him) was expounding a recondite matter to us.",
+    "funFact": "Wells is often credited with popularising the phrase \"time machine\"; he also helped coin the idea of a global encyclopedia that anticipates the web.",
+    "confidence": "high"
+  },
+  "Marcus Aurelius - Meditations": {
+    "title": "Meditations",
+    "author": "Marcus Aurelius",
+    "year": "c. 170–180 CE",
+    "pages": "250",
+    "genres": [
+      "Philosophy",
+      "Stoicism",
+      "Self-help"
+    ],
+    "summary": "The private notebook of a Roman emperor, written to himself, in no order, with no audience in mind: short paragraphs on getting out of bed, on wanting what you cannot control, on doing the next useful thing. It survived because nobody meant it to be published.",
+    "themes": [
+      "What is in your control",
+      "Mortality",
+      "Duty",
+      "Equanimity under pressure"
+    ],
+    "tone": "plain, bracing, unillusioned",
+    "similar": [
+      {
+        "title": "Letters from a Stoic",
+        "author": "Seneca"
+      },
+      {
+        "title": "Discourses",
+        "author": "Epictetus"
+      },
+      {
+        "title": "The Consolations of Philosophy",
+        "author": "Alain de Botton"
+      }
+    ],
+    "opening": "Of my grandfather Verus I have learned to be gentle and meek, and to refrain from all anger and passion.",
+    "funFact": "There is no evidence the author intended a title; the Greek manuscript is usually called Ta eis heauton — \"to himself\" — and the book stayed nearly unknown until the 16th century.",
+    "confidence": "high"
+  },
+  "Fyodor Dostoevsky - Notes from Underground": {
+    "title": "Notes from Underground",
+    "author": "Fyodor Dostoevsky",
+    "year": "1864",
+    "pages": "160",
+    "genres": [
+      "Novella",
+      "Russian literature",
+      "Existentialism"
+    ],
+    "summary": "Half a confession, half a rant: a retired Petersburg civil servant explains at length why he refuses to be a piano key, then tells two small stories that prove he was right, and that it cost him everything. The book that made twentieth-century fiction possible.",
+    "themes": [
+      "Free will as spite",
+      "Self-lacerating consciousness",
+      "Isolation",
+      "Rationalism versus the irrational"
+    ],
+    "tone": "feverish, sardonic, humiliating",
+    "similar": [
+      {
+        "title": "The Metamorphosis",
+        "author": "Franz Kafka"
+      },
+      {
+        "title": "The Stranger",
+        "author": "Albert Camus"
+      },
+      {
+        "title": "Hunger",
+        "author": "Knut Hamsun"
+      }
+    ],
+    "opening": "I am a sick man… I am a spiteful man. I am an unattractive man. I believe my liver is diseased.",
+    "funFact": "Written while Dostoevsky was editing a magazine to pay off gambling debts; the narrator returns, older and unchanged, twenty-five years later in Crime and Punishment's world.",
+    "confidence": "high"
+  },
+  "Oscar Wilde - The Picture of Dorian Gray": {
+    "title": "The Picture of Dorian Gray",
+    "author": "Oscar Wilde",
+    "year": "1890",
+    "pages": "250",
+    "genres": [
+      "Gothic",
+      "Philosophical fiction",
+      "Decadent"
+    ],
+    "summary": "A portrait ages so its subject need not. Dorian Gray stays flawless, collects beautiful things, ruins people politely and hides the evidence in an attic, while his picture records every cruelty. A horror story written entirely in epigrams.",
+    "themes": [
+      "Vanity and the cost of beauty",
+      "Influence and imitation",
+      "Art versus life",
+      "Hidden self"
+    ],
+    "tone": "dazzling, cruel, elegant",
+    "similar": [
+      {
+        "title": "Frankenstein",
+        "author": "Mary Shelley"
+      },
+      {
+        "title": "Dr Jekyll and Mr Hyde",
+        "author": "Robert Louis Stevenson"
+      },
+      {
+        "title": "Against Nature",
+        "author": "Joris-Karl Huysmans"
+      }
+    ],
+    "opening": "The artist is the creator of beautiful things.",
+    "funFact": "The 1890 magazine version was used against Wilde at trial; he added a defensive preface of aphorisms for the 1891 book edition, which still reads like an absolution.",
+    "confidence": "high"
+  },
+  "Charlotte Bronte - Jane Eyre": {
+    "title": "Jane Eyre",
+    "author": "Charlotte Brontë",
+    "year": "1847",
+    "pages": "500",
+    "genres": [
+      "Gothic",
+      "Coming of age",
+      "Victorian romance"
+    ],
+    "summary": "An orphan survives a cruel school, takes a governess post at Thornfield, and discovers a locked room on the third floor and a man who is hiding more than a secret. All the gothic machinery is deployed in service of a very modern argument about being treated as a person.",
+    "themes": [
+      "Voice and autonomy",
+      "Class and gender",
+      "Faith versus desire",
+      "Childhood trauma"
+    ],
+    "tone": "passionate, plain-spoken, stormy",
+    "similar": [
+      {
+        "title": "Pride and Prejudice",
+        "author": "Jane Austen"
+      },
+      {
+        "title": "Wide Sargasso Sea",
+        "author": "Jean Rhys"
+      },
+      {
+        "title": "Rebecca",
+        "author": "Daphne du Maurier"
+      }
+    ],
+    "opening": "There was no possibility of taking a walk that day.",
+    "funFact": "Published under the name Currer Bell; Charlotte and her sisters used male pseudonyms and kept them even after Jane Eyre became a bestseller.",
+    "confidence": "high"
+  },
+  "Sun Tzu - The Art of War": {
+    "title": "The Art of War",
+    "author": "Sun Tzu (Sunzi)",
+    "year": "c. 5th century BCE",
+    "pages": "110",
+    "genres": [
+      "Strategy",
+      "Military philosophy",
+      "Classical Chinese"
+    ],
+    "summary": "Thirteen short chapters on winning without fighting: the ruinous cost of long campaigns, the uses of terrain, morale, deception and spies. Two and a half thousand years later it is still quoted in boardrooms, which is either a tribute to the text or an indictment of boardrooms.",
+    "themes": [
+      "Deception",
+      "Economy of force",
+      "Knowledge of self and enemy",
+      "Avoiding battle"
+    ],
+    "tone": "terse, pragmatic, aphoristic",
+    "similar": [
+      {
+        "title": "The Book of Five Rings",
+        "author": "Miyamoto Musashi"
+      },
+      {
+        "title": "On War",
+        "author": "Carl von Clausewitz"
+      },
+      {
+        "title": "The Prince",
+        "author": "Niccolò Machiavelli"
+      }
+    ],
+    "opening": "The art of war is of vital importance to the State.",
+    "funFact": "The oldest surviving text is the 13-chapter \"bamboo slip\" version found in a Shandong tomb in 1972, which differs noticeably from the received edition.",
+    "confidence": "high"
+  },
+  "Emily Dickinson - Selected Poems": {
+    "title": "Selected Poems of Emily Dickinson",
+    "author": "Emily Dickinson",
+    "year": "1890",
+    "pages": "180",
+    "genres": [
+      "Poetry",
+      "American",
+      "19th century"
+    ],
+    "summary": "Nearly eighteen hundred short poems, most of them found sewn into hand-made fascicles in a drawer after her death. Dashes instead of punctuation, slant rhyme, small domestic scenes holding enormous questions about death, faith and attention.",
+    "themes": [
+      "Mortality",
+      "Private faith",
+      "Nature, bees and frost",
+      "The inner life"
+    ],
+    "tone": "spare, odd, radiant",
+    "similar": [
+      {
+        "title": "Leaves of Grass",
+        "author": "Walt Whitman"
+      },
+      {
+        "title": "Ariel",
+        "author": "Sylvia Plath"
+      },
+      {
+        "title": "The Complete Poems",
+        "author": "Elizabeth Bishop"
+      }
+    ],
+    "opening": "Because I could not stop for Death – / He kindly stopped for me –",
+    "funFact": "Fewer than a dozen of her ~1,800 poems were published in her lifetime, most anonymously; the first editions \"corrected\" her punctuation, and only later printings restored the dashes.",
+    "confidence": "high"
+  },
+  "Walt Whitman - Leaves of Grass": {
+    "title": "Leaves of Grass",
+    "author": "Walt Whitman",
+    "year": "1855",
+    "pages": "600",
+    "genres": [
+      "Poetry",
+      "American",
+      "Free verse"
+    ],
+    "summary": "The book Whitman rewrote and reissued for the rest of his life, adding, cutting and arguing with himself in public. Free verse before it had a name: a catalogue of American bodies, trades, rivers and sounds, written by somebody delighted to be alive and determined to say so without embarrassment.",
+    "themes": [
+      "Democratic equality",
+      "The body",
+      "Union and comradeship",
+      "Vastness of America"
+    ],
+    "tone": "exuberant, expansive, intimate",
+    "similar": [
+      {
+        "title": "Selected Poems",
+        "author": "Emily Dickinson"
+      },
+      {
+        "title": "Howl",
+        "author": "Allen Ginsberg"
+      },
+      {
+        "title": "Song of Myself",
+        "author": "Walt Whitman"
+      }
+    ],
+    "opening": "I celebrate myself, and sing myself, / And what I assume you shall assume.",
+    "funFact": "Whitman set some of the 1855 edition's type himself and left the author's name off the cover, printing his portrait instead; Emerson's private fan letter was published without permission and reprinted on the spine.",
+    "confidence": "high"
+  },
+  "Michel de Montaigne - Essays": {
+    "title": "Essays (Essais)",
+    "author": "Michel de Montaigne",
+    "year": "1580",
+    "pages": "1300",
+    "genres": [
+      "Essays",
+      "Philosophy",
+      "Renaissance"
+    ],
+    "summary": "Everything knowable about a sixteenth-century French landowner, told the only reliable way: by wandering. Cannibals, thumbs, coaches, the smell of a room, how to die, how to live, whether he likes apples. The origin of the personal essay and still the best of them.",
+    "themes": [
+      "Self-knowledge",
+      "Scepticism",
+      "Custom versus nature",
+      "Mortality"
+    ],
+    "tone": "conversational, curious, digressive",
+    "similar": [
+      {
+        "title": "Meditations",
+        "author": "Marcus Aurelius"
+      },
+      {
+        "title": "The Complete Essays",
+        "author": "Francis Bacon"
+      },
+      {
+        "title": "The Empathy Exams",
+        "author": "Leslie Jamison"
+      }
+    ],
+    "opening": "Reader, thou hast here an honest book.",
+    "funFact": "Montaigne kept revising with a new layer of additions each edition, so the 1588 text is visibly an argument among three different older versions of himself.",
+    "confidence": "high"
+  }
+}

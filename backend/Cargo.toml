@@ -1,0 +1,19 @@
+[package]
+name = "bookreel"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+
+[dependencies]
+axum = "0.7"
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tower-http = { version = "0.5", features = ["fs", "cors", "trace"] }
+ureq = { version = "2.10", features = ["json", "tls"] }
+walkdir = "2"
+url = "=2.4.1"
+
+[profile.dev]
+debug = 0          # faster builds; this is an app server, not a crash hunt
+incremental = true

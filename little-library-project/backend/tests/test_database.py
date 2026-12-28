@@ -21,13 +21,17 @@ def test_health_endpoint_reports_the_database(client):
 
 def test_migrations_create_the_schema():
     inspector = inspect(engine)
-    assert {"books", "cover_images", "alembic_version"} <= set(inspector.get_table_names())
+    assert {
+        "books", "cover_images", "categories", "tags", "book_tags", "book_stamps",
+        "reading_events", "alembic_version",
+    } <= set(inspector.get_table_names())
 
     columns = {column["name"] for column in inspector.get_columns("books")}
     assert columns == {
         "id", "title", "subtitle", "author", "description", "cover_image_url", "isbn", "publisher",
         "publication_date", "language", "genre", "reading_status", "created_at", "updated_at",
-        "source_provider", "source_id", "source_url", "categories",
+        "source_provider", "source_id", "source_url", "categories", "current_page", "total_pages",
+        "reading_percentage", "reading_start_date", "last_reading_date", "completion_date",
     }
     indexes = {index["name"] for index in inspector.get_indexes("books")}
     assert "ix_books_reading_status" in indexes

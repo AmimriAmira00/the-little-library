@@ -71,11 +71,15 @@ def test_list_books_in_the_order_they_were_added(client, make_book):
     second = make_book(title="Second")
     third = make_book(title="Third")
 
-    response = client.get("/api/books")
+    # Version 4 defaults to newest first; ascending sort gives addition order.
+    response = client.get("/api/books", params={"sort": "created_at", "direction": "asc"})
     assert response.status_code == 200
     body = response.json()
     assert body["total"] == 3
     assert [book["id"] for book in body["items"]] == [first["id"], second["id"], third["id"]]
+
+    newest_first = client.get("/api/books").json()
+    assert [book["id"] for book in newest_first["items"]] == [third["id"], second["id"], first["id"]]
 
 
 def test_list_books_filtered_by_reading_status(client, make_book):

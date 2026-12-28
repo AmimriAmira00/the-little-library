@@ -181,9 +181,13 @@ describe('changing the reading status', () => {
     expect(read.items.map((book) => book.id)).toContain(created.id);
   });
 
-  it('rejects an unknown status and an unknown book', async () => {
+  it('supports abandoning a book, rejects an unknown status and an unknown book', async () => {
     const created = await createBook();
-    const invalid = await callApi('PATCH', `/api/books/${created.id}/status`, { reading_status: 'abandoned' });
+    const abandoned = await callApi('PATCH', `/api/books/${created.id}/status`, { reading_status: 'abandoned' });
+    expect(abandoned.status).toBe(200);
+    expect(((await abandoned.json()) as Book).reading_status).toBe('abandoned');
+
+    const invalid = await callApi('PATCH', `/api/books/${created.id}/status`, { reading_status: 'lost' });
     expect(invalid.status).toBe(422);
     expect(await errorFields(invalid)).toEqual(['reading_status']);
 

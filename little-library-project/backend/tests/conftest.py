@@ -71,7 +71,12 @@ def _empty_tables(_database: None) -> None:
     from app.database.session import engine
 
     with engine.begin() as connection:
-        connection.execute(text("TRUNCATE TABLE books, cover_images, notebook_entries, notebook_attachments"))
+        connection.execute(
+            text(
+                "TRUNCATE TABLE books, cover_images, notebook_entries, notebook_attachments, "
+                "categories, tags, book_tags, book_stamps, reading_events"
+            )
+        )
     shutil.rmtree(TEST_STORAGE, ignore_errors=True)
 
 

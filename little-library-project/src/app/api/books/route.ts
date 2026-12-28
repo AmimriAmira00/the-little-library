@@ -1,13 +1,22 @@
-import { bookService } from '@/server/books/book.service';
+﻿import { bookService } from '@/server/books/book.service';
 import { handleRoute, json, readJsonBody } from '@/server/http/route';
 
 export const dynamic = 'force-dynamic';
 
-/** GET /api/books?status=unread|reading|read */
+/** GET /api/books?status=&q=&category=&tag=&sort=&direction= */
 export function GET(request: Request) {
   return handleRoute(async () => {
-    const status = new URL(request.url).searchParams.get('status');
-    return json(await bookService.list({ status }));
+    const params = new URL(request.url).searchParams;
+    return json(
+      await bookService.list({
+        status: params.get('status'),
+        q: params.get('q'),
+        category: params.get('category'),
+        tag: params.get('tag'),
+        sort: params.get('sort'),
+        direction: params.get('direction'),
+      }),
+    );
   });
 }
 

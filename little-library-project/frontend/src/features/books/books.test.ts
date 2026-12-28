@@ -22,6 +22,14 @@ function makeBook(overrides: Partial<Book> = {}): Book {
     source_id: null,
     source_url: null,
     categories: null,
+    tags: [],
+    current_page: null,
+    total_pages: null,
+    reading_percentage: null,
+    reading_start_date: null,
+    last_reading_date: null,
+    completion_date: null,
+    stamps: [],
     reading_status: 'unread',
     created_at: '2025-01-01T10:00:00.000Z',
     updated_at: '2025-01-01T10:00:00.000Z',
@@ -106,7 +114,7 @@ describe('shelf placement', () => {
   });
 
   it('counts the collection for the overview', () => {
-    expect(countBooks(books)).toEqual({ total: 4, unread: 1, reading: 1, read: 2 });
+    expect(countBooks(books)).toEqual({ total: 4, unread: 1, reading: 1, read: 2, abandoned: 0 });
   });
 });
 

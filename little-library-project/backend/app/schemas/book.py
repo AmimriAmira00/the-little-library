@@ -1,7 +1,7 @@
 """Request and response schemas for books (Pydantic).
 
 The rules and messages mirror ``frontend/src/features/books/bookValidation.ts``
-so the form, this API and the Next.js API accept and reject the same input.
+so the form, both APIs and the Next.js API accept and reject the same input.
 """
 
 import re
@@ -11,13 +11,26 @@ from enum import Enum
 from typing import Any
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
+from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator, model_validator
+
+from app.core.reading_validation import (
+    MESSAGES,
+    STATUS_MESSAGE,
+    check_page_order,
+    derive_reading_percentage,
+    is_blank,
+    is_valid_publication_date,
+    validate_label_list,
+    validate_optional_date,
+    validate_optional_int,
+)
 
 
 class ReadingStatus(str, Enum):
     UNREAD = "unread"
     READING = "reading"
     READ = "read"
+    ABANDONED = "abandoned"
 
 
 VALID_STATUSES = frozenset(status.value for status in ReadingStatus)
@@ -51,22 +64,15 @@ LABELS = {
 REQUIRED = {"title": "A title is required.", "author": "An author is required."}
 COVER_URL_MESSAGE = "Enter a web address starting with http:// or https://, or upload an image instead."
 ISBN_MESSAGE = "An ISBN has 10 or 13 digits (hyphens and spaces are fine)."
-DATE_MESSAGE = "Use a year (1890), a year and month (1890-07) or a full date (1890-07-01)."
-STATUS_MESSAGE = "Choose unread, reading or read."
+DATE_MESSAGE = MESSAGES["calendarDate"]
 SOURCE_PROVIDERS = frozenset({"google_books", "open_library"})
-CATEGORIES_MESSAGE = "Categories must be a list of short text labels (at most 12)."
 
 _ISBN = re.compile(r"([0-9]{9}[0-9X]|[0-9]{13})")
-_PARTIAL_DATE = re.compile(r"([0-9]{4})(?:-([0-9]{2})(?:-([0-9]{2}))?)?")
-
-
-def _is_blank(value: Any) -> bool:
-    return value is None or (isinstance(value, str) and value.strip() == "")
 
 
 def _clean_text(value: Any, field: str) -> str | None:
     """Trim text, turn blank optional fields into None and enforce length limits."""
-    if _is_blank(value):
+    if is_blank(value):
         if field in REQUIRED:
             raise ValueError(REQUIRED[field])
         return None
@@ -76,23 +82,6 @@ def _clean_text(value: Any, field: str) -> str | None:
     if len(text) > LIMITS[field]:
         raise ValueError(f"The {LABELS[field]} must be {LIMITS[field]} characters or fewer.")
     return text
-
-
-def is_valid_publication_date(value: str) -> bool:
-    """Accept "YYYY", "YYYY-MM" or a real calendar date "YYYY-MM-DD"."""
-    match = _PARTIAL_DATE.fullmatch(value)
-    if not match:
-        return False
-    year, month, day = match.groups()
-    if month is None:
-        return True
-    if not 1 <= int(month) <= 12:
-        return False
-    if day is None:
-        return True
-    is_leap_year = (int(year) % 4 == 0 and int(year) % 100 != 0) or int(year) % 400 == 0
-    days_in_month = [31, 29 if is_leap_year else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][int(month) - 1]
-    return 1 <= int(day) <= days_in_month
 
 
 class BookWrite(BaseModel):
@@ -114,8 +103,15 @@ class BookWrite(BaseModel):
     source_id: str | None = None
     source_url: str | None = None
     categories: list[str] | None = None
+    tags: list[str] = []
     # None means "unread" when creating and "leave as it is" when updating.
     reading_status: ReadingStatus | None = None
+    total_pages: int | None = None
+    current_page: int | None = None
+    reading_percentage: int | None = None
+    reading_start_date: str | None = None
+    last_reading_date: str | None = None
+    completion_date: str | None = None
 
     @field_validator(
         "title", "author", "subtitle", "description", "cover_image_url", "publisher", "language", "genre",
@@ -132,7 +128,6 @@ class BookWrite(BaseModel):
         if value is None:
             return None
         if value.startswith("/"):
-            # Site-relative paths are used by uploaded covers.
             if value.startswith("//"):
                 raise ValueError(COVER_URL_MESSAGE)
             return value
@@ -153,25 +148,17 @@ class BookWrite(BaseModel):
     @field_validator("categories", mode="before")
     @classmethod
     def _check_categories(cls, value: Any) -> list[str] | None:
-        if _is_blank(value):
-            return None
-        if not isinstance(value, list) or len(value) > 12:
-            raise ValueError(CATEGORIES_MESSAGE)
-        result: list[str] = []
-        for item in value:
-            if not isinstance(item, str):
-                raise ValueError(CATEGORIES_MESSAGE)
-            cleaned = item.strip()
-            if not cleaned or len(cleaned) > 120:
-                raise ValueError(CATEGORIES_MESSAGE)
-            if cleaned not in result:
-                result.append(cleaned)
-        return result or None
+        return validate_label_list(value, "categories")
+
+    @field_validator("tags", mode="before")
+    @classmethod
+    def _check_tags(cls, value: Any) -> list[str]:
+        return validate_label_list(value, "tags") or []
 
     @field_validator("isbn", mode="before")
     @classmethod
     def _normalise_isbn(cls, value: Any) -> str | None:
-        if _is_blank(value):
+        if is_blank(value):
             return None
         compact = re.sub(r"[\s-]+", "", value).upper() if isinstance(value, str) else ""
         if not _ISBN.fullmatch(compact):
@@ -181,20 +168,46 @@ class BookWrite(BaseModel):
     @field_validator("publication_date", mode="before")
     @classmethod
     def _check_publication_date(cls, value: Any) -> str | None:
-        if _is_blank(value):
+        if is_blank(value):
             return None
         text = value.strip() if isinstance(value, str) else ""
         if not is_valid_publication_date(text):
-            raise ValueError(DATE_MESSAGE)
+            raise ValueError("Use a year (1890), a year and month (1890-07) or a full date (1890-07-01).")
         return text
 
     @field_validator("reading_status", mode="before")
     @classmethod
     def _check_reading_status(cls, value: Any) -> Any:
-        if _is_blank(value):
+        if is_blank(value):
             return None
         if not isinstance(value, str) or value not in VALID_STATUSES:
             raise ValueError(STATUS_MESSAGE)
+        return value
+
+    @field_validator("current_page", "total_pages", "reading_percentage", mode="before")
+    @classmethod
+    def _check_progress_numbers(cls, value: Any, info: ValidationInfo) -> int | None:
+        field = str(info.field_name)
+        minimum = 1 if field == "total_pages" else 0
+        maximum = 100 if field == "reading_percentage" else None
+        return validate_optional_int(value, field, minimum, maximum)
+
+    @field_validator("reading_start_date", "last_reading_date", "completion_date", mode="before")
+    @classmethod
+    def _check_progress_dates(cls, value: Any) -> str | None:
+        return validate_optional_date(value)
+
+    @field_validator("reading_percentage", mode="after")
+    @classmethod
+    def _derive_percentage(cls, value: int | None, info: ValidationInfo) -> int | None:
+        return derive_reading_percentage(
+            info.data.get("current_page"), info.data.get("total_pages"), value
+        )
+
+    @field_validator("current_page")
+    @classmethod
+    def _check_page_order(cls, value: int | None, info: ValidationInfo) -> int | None:
+        check_page_order(value, info.data.get("total_pages"))
         return value
 
 
@@ -209,6 +222,18 @@ class ReadingStatusUpdate(BaseModel):
         if not isinstance(value, str) or value not in VALID_STATUSES:
             raise ValueError(STATUS_MESSAGE)
         return value
+
+
+class BookStampRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    book_id: uuid.UUID
+    stamp_type: str
+    label: str
+    stamp_date: str | None
+    style: str
+    created_at: datetime
 
 
 class BookRead(BaseModel):
@@ -231,7 +256,15 @@ class BookRead(BaseModel):
     source_id: str | None
     source_url: str | None
     categories: list[str] | None
+    tags: list[str] = []
     reading_status: ReadingStatus
+    current_page: int | None = None
+    total_pages: int | None = None
+    reading_percentage: int | None = None
+    reading_start_date: str | None = None
+    last_reading_date: str | None = None
+    completion_date: str | None = None
+    stamps: list[BookStampRead] = []
     created_at: datetime
     updated_at: datetime
 
@@ -245,3 +278,63 @@ class BookList(BaseModel):
 
 class CoverUploadRead(BaseModel):
     url: str
+
+
+class BookQuery(BaseModel):
+    """Validated query string for GET /books (Version 4 search, filter and sort)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    q: str = ""
+    tag: str | None = None
+    category: str | None = None
+    status: ReadingStatus | None = None
+    sort: str = "created_at"
+    direction: str | None = None
+
+    @field_validator("status", mode="before")
+    @classmethod
+    def _check_status(cls, value: Any) -> Any:
+        if is_blank(value):
+            return None
+        if not isinstance(value, str) or value not in VALID_STATUSES:
+            raise ValueError(STATUS_MESSAGE)
+        return value
+
+    @field_validator("sort", mode="before")
+    @classmethod
+    def _check_sort(cls, value: Any) -> str:
+        if is_blank(value):
+            return "created_at"
+        if not isinstance(value, str) or value not in {
+            "title", "author", "created_at", "publication_date", "reading_status", "updated_at"
+        }:
+            raise ValueError(MESSAGES["sort"])
+        return str(value)
+
+    @field_validator("direction", mode="before")
+    @classmethod
+    def _check_direction(cls, value: Any) -> str | None:
+        if is_blank(value):
+            return None
+        if value not in ("asc", "desc"):
+            raise ValueError(MESSAGES["direction"])
+        return str(value)
+
+    @model_validator(mode="after")
+    def _default_direction(self) -> "BookQuery":
+        if self.direction is None:
+            self.direction = "asc" if self.sort in ("title", "author") else "desc"
+        return self
+
+    @field_validator("q", mode="before")
+    @classmethod
+    def _trim_query(cls, value: Any) -> str:
+        return value.strip() if isinstance(value, str) else ""
+
+    @field_validator("tag", "category", mode="before")
+    @classmethod
+    def _trim_optional(cls, value: Any) -> Any:
+        if not isinstance(value, str):
+            return value
+        return value.strip() or None

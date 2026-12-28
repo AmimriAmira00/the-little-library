@@ -1,3 +1,4 @@
+import { motion } from 'framer-motion';
 import type { CSSProperties } from 'react';
 import type { LibrarianMood } from '../../features/librarian/conversation';
 import {
@@ -25,7 +26,11 @@ const MOOD_LABELS: Record<LibrarianMood, string> = {
   confirming: 'Miss Beatrice Wren confirms an entry in the ledger',
 };
 
-/** Reusable pixel-art sprite: one SVG sheet, one CSS animation per mood. */
+/**
+ * Reusable pixel-art sprite: one SVG sheet, one CSS animation per mood.
+ * Mood changes fade in gently rather than snapping between strips; the
+ * character's appearance (palette, proportions, desk) never changes.
+ */
 export function LibrarianSprite({ mood, scale = SPRITE_SCALE, className }: LibrarianSpriteProps) {
   const sprite = MOOD_SPRITES[mood];
   const style = {
@@ -44,11 +49,15 @@ export function LibrarianSprite({ mood, scale = SPRITE_SCALE, className }: Libra
   } as CSSProperties;
 
   return (
-    <div
+    <motion.div
+      key={mood}
       className={['librarian-sprite', `librarian-sprite--${mood}`, className].filter(Boolean).join(' ')}
       style={style}
       role="img"
       aria-label={MOOD_LABELS[mood]}
+      initial={{ opacity: 0.25 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.18 }}
     />
   );
 }

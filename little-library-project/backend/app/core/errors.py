@@ -16,7 +16,7 @@ logger = logging.getLogger("little_library")
 
 VALIDATION_DETAIL = "Some of the details provided are not valid."
 UNEXPECTED_DETAIL = "The library ran into an unexpected problem. Please try again."
-STATUS_MESSAGE = "Choose unread, reading or read."
+STATUS_MESSAGE = "Choose unread, reading, read or abandoned."
 
 REQUIRED_MESSAGES = {
     "title": "A title is required.",

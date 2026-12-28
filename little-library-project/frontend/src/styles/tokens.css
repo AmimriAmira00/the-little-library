@@ -38,13 +38,14 @@
   --sticker-unread: #a8282c;
   --sticker-reading: #d79b2a;
   --sticker-read: #2f7a4f;
+  --sticker-abandoned: #6c5b7b;
 
-  /* Textures (served from /public) */
-  --texture-wood: url('/textures/walnut.jpg');
-  --texture-parchment: url('/textures/parchment.jpg');
-  --texture-leather: url('/textures/leather.jpg');
-  --texture-damask: url('/textures/damask.jpg');
-  --image-hall: url('/images/library-hall.jpg');
+  /* Original lightweight SVG textures (served from /public) */
+  --texture-wood: url('/textures/walnut.svg');
+  --texture-parchment: url('/textures/parchment.svg');
+  --texture-leather: url('/textures/leather.svg');
+  --texture-damask: url('/textures/damask.svg');
+  --image-hall: url('/images/library-hall.svg');
 
   /* Measurements */
   --header-h: 78px;

@@ -1,0 +1,429 @@
+/* Version 4: catalogue toolbar, progress, stamps, labels and reading ledger. */
+
+.library-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 6px 24px 10px;
+  border-top: 1px solid rgba(207, 174, 94, 0.22);
+}
+
+.library-toolbar__field {
+  flex: 0 1 auto;
+  min-width: 118px;
+}
+
+.library-toolbar__field--search {
+  flex: 1 1 220px;
+  min-width: 170px;
+}
+
+.library-toolbar .field__control {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 0.82rem;
+}
+
+.library-toolbar .btn--small {
+  min-height: 32px;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .library-toolbar {
+    padding: 6px 10px 8px;
+    gap: 5px;
+  }
+
+  .library-toolbar__field {
+    flex: 1 1 calc(50% - 6px);
+    min-width: 0;
+  }
+
+  .library-toolbar__field--search {
+    flex: 1 1 100%;
+  }
+
+  .library-toolbar .btn--small {
+    flex: 1 1 auto;
+    font-size: 0.62rem;
+  }
+}
+
+/* ---------- Category and tag chips in the book form ---------- */
+
+.label-field__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.label-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid rgba(74, 53, 33, 0.4);
+  border-radius: 999px;
+  background: rgba(248, 239, 217, 0.45);
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.label-chip--selected {
+  border-color: var(--brass-600);
+  background: var(--brass-200);
+  color: var(--ink-900);
+}
+
+.label-field__new {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.label-field__new .field__control {
+  flex: 1;
+}
+
+/* ---------- Book detail: labels, progress and stamps ---------- */
+
+.catalogue-card__subheading {
+  margin: 16px 0 6px;
+  font-family: var(--font-engraved);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-500);
+}
+
+.catalogue-card__labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.catalogue-card__category,
+.catalogue-card__tag {
+  padding: 2px 9px;
+  border: 1px solid rgba(74, 53, 33, 0.35);
+  border-radius: 2px;
+  font-size: 0.78rem;
+  background: rgba(230, 211, 170, 0.55);
+}
+
+.catalogue-card__tag {
+  border-style: dashed;
+  font-style: italic;
+}
+
+.progress-panel,
+.book-stamps {
+  margin-top: 10px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(74, 53, 33, 0.18);
+}
+
+.progress-panel__summary {
+  margin: 6px 0;
+}
+
+.progress-panel__line {
+  margin: 0 0 6px;
+  font-family: var(--font-type);
+  font-size: 0.82rem;
+}
+
+.progress-panel__bar {
+  height: 7px;
+  border: 1px solid rgba(74, 53, 33, 0.35);
+  border-radius: 999px;
+  background: rgba(74, 53, 33, 0.12);
+  overflow: hidden;
+}
+
+.progress-panel__bar > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--brass-600), var(--brass-300));
+  transition: width 0.3s ease;
+}
+
+.progress-panel__dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: var(--ink-500);
+}
+
+.progress-panel__empty,
+.book-stamps__empty {
+  margin: 6px 0;
+  font-size: 0.84rem;
+  font-style: italic;
+  color: var(--ink-500);
+}
+
+.progress-panel__editor > summary,
+.book-stamps__editor > summary {
+  padding: 6px 0;
+  font-family: var(--font-engraved);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-700);
+  cursor: pointer;
+}
+
+.progress-panel__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px 10px;
+  margin: 6px 0;
+}
+
+.progress-panel__form .field__label,
+.book-stamps__form .field__label {
+  font-size: 0.68rem;
+}
+
+.progress-panel__form .field__control,
+.book-stamps__form .field__control {
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 0.82rem;
+}
+
+.progress-panel__saved {
+  margin: 6px 0;
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--ink-700);
+}
+
+.book-stamps__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.book-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 2px;
+  font-family: var(--font-engraved);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transform: rotate(-1.5deg);
+}
+
+.book-stamp--wax {
+  border: 1px solid #7c2226;
+  color: #f8efd9;
+  background: radial-gradient(circle at 30% 30%, #a43a3d, #6d1719);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  border-radius: 50% / 36%;
+  padding: 6px 12px;
+}
+
+.book-stamp--ink {
+  border: 2px double var(--ink-700);
+  color: var(--ink-700);
+  background: rgba(248, 239, 217, 0.4);
+}
+
+.book-stamp--ribbon {
+  border: 1px solid var(--brass-600);
+  color: var(--ink-900);
+  background: linear-gradient(180deg, var(--brass-200), var(--brass-300));
+}
+
+.book-stamp__date {
+  opacity: 0.8;
+  font-size: 0.62rem;
+}
+
+.book-stamp__remove {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+/* ---------- Reading ledger and statistics ---------- */
+
+.ledger .modal__panel--lg {
+  max-width: 900px;
+  padding: clamp(18px, 3vw, 30px);
+}
+
+.ledger__note {
+  margin: 6px 0 12px;
+  font-size: 0.86rem;
+  font-style: italic;
+  color: var(--ink-500);
+}
+
+.ledger__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid rgba(74, 53, 33, 0.25);
+  padding-bottom: 10px;
+}
+
+.ledger__close {
+  margin-left: auto;
+}
+
+.ledger__body {
+  max-height: min(60vh, 560px);
+  overflow-y: auto;
+  padding-top: 12px;
+  overscroll-behavior: contain;
+}
+
+.ledger__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.ledger__summary > div {
+  flex: 1 1 110px;
+  padding: 8px 12px;
+  border: 1px solid rgba(74, 53, 33, 0.25);
+  background: rgba(248, 239, 217, 0.55);
+  text-align: center;
+}
+
+.ledger__summary dt {
+  font-family: var(--font-engraved);
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-500);
+}
+
+.ledger__summary dd {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+.ledger__events,
+.ledger__recent,
+.ledger__bars {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ledger__event {
+  display: flex;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(74, 53, 33, 0.14);
+  font-size: 0.88rem;
+}
+
+.ledger__event time {
+  flex: none;
+  width: 92px;
+  font-family: var(--font-type);
+  font-size: 0.76rem;
+  color: var(--ink-500);
+}
+
+.ledger__event-detail {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--ink-500);
+}
+
+.ledger__charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px 22px;
+}
+
+.ledger__section h3 {
+  margin: 0 0 6px;
+  font-family: var(--font-engraved);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-700);
+}
+
+.ledger__bars li {
+  display: grid;
+  grid-template-columns: minmax(80px, 130px) 1fr 28px;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+  font-size: 0.8rem;
+}
+
+.ledger__bar-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ledger__bar-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(74, 53, 33, 0.14);
+}
+
+.ledger__bar-track > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--brass-600), var(--brass-300));
+}
+
+.ledger__bar-count {
+  text-align: right;
+  font-family: var(--font-type);
+  font-size: 0.74rem;
+}
+
+.ledger__recent li {
+  padding: 3px 0;
+  font-size: 0.84rem;
+}
+
+.ledger__recent-status {
+  color: var(--ink-500);
+  font-style: italic;
+}
+
+.ledger__empty {
+  font-size: 0.86rem;
+  font-style: italic;
+  color: var(--ink-500);
+}

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Book } from '../types/book';
@@ -30,6 +30,14 @@ function makeBook(overrides: Partial<Book> = {}): Book {
     source_id: null,
     source_url: null,
     categories: null,
+    tags: [],
+    current_page: null,
+    total_pages: null,
+    reading_percentage: null,
+    reading_start_date: null,
+    last_reading_date: null,
+    completion_date: null,
+    stamps: [],
     reading_status: 'unread',
     created_at: '2025-01-01T10:00:00.000Z',
     updated_at: '2025-01-01T10:00:00.000Z',
@@ -99,20 +107,107 @@ function installFakeApi(initialBooks: Book[], options: FakeApiOptions = {}) {
     const pathname = path.split('?')[0];
     const method = (init?.method ?? 'GET').toUpperCase();
     const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : undefined;
-    calls.push({ method, path, body });
+    calls.push({ method, path: pathname, body });
 
-    if (path === '/api/books' && method === 'GET') {
+    if (pathname === '/api/books' && method === 'GET') {
       if (listFailures > 0) {
         listFailures -= 1;
         return reply(500, { detail: 'The catalogue drawer is stuck.' });
       }
-      return reply(200, { items: books, total: books.length });
+      const params = new URLSearchParams(path.split('?')[1] ?? '');
+      const q = (params.get('q') ?? '').toLocaleLowerCase().trim();
+      const status = params.get('status');
+      const category = params.get('category')?.toLocaleLowerCase();
+      const tag = params.get('tag')?.toLocaleLowerCase();
+      const filtered = books.filter((book) => {
+        if (status && book.reading_status !== status) return false;
+        if (category && !(book.categories ?? []).some((c) => c.toLocaleLowerCase() === category)) return false;
+        if (tag && !book.tags.some((t) => t.toLocaleLowerCase() === tag)) return false;
+        if (q) {
+          const haystack = [book.title, book.author, book.isbn, book.genre, ...(book.categories ?? []), ...book.tags]
+            .filter(Boolean)
+            .join(' ')
+            .toLocaleLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      });
+      const sort = params.get('sort') ?? 'created_at';
+      const sign = params.get('direction') === 'asc' ? 1 : -1;
+      filtered.sort((a, b) => {
+        const left = String(a[sort as keyof Book] ?? '');
+        const right = String(b[sort as keyof Book] ?? '');
+        return sign * left.localeCompare(right);
+      });
+      return reply(200, { items: filtered, total: filtered.length });
     }
-    if (path === '/api/books' && method === 'POST') {
+    if (pathname === '/api/books' && method === 'POST') {
       const created = makeBook({ ...(body as Partial<Book>), id: `book-${books.length + 100}` });
       books = [...books, created];
       return reply(201, created);
     }
+    if (pathname === '/api/categories' && method === 'GET') {
+      return reply(200, {
+        items: [
+          { id: 'cat-1', name: 'Fiction', is_preset: true, created_at: '2025-01-01T00:00:00.000Z' },
+          { id: 'cat-2', name: 'Fantasy', is_preset: false, created_at: '2025-01-01T00:00:00.000Z' },
+        ],
+        total: 2,
+      });
+    }
+    if (pathname === '/api/tags' && method === 'GET') {
+      return reply(200, {
+        items: [{ id: 'tag-1', name: 'Favourite', created_at: '2025-01-01T00:00:00.000Z' }],
+        total: 1,
+      });
+    }
+    if (pathname === '/api/history' && method === 'GET') {
+      return reply(200, {
+        items: [
+          {
+            id: 'event-1',
+            book_id: 'book-1',
+            book_title: 'Dracula',
+            book_author: 'Bram Stoker',
+            event_type: 'added',
+            from_status: null,
+            to_status: 'unread',
+            detail: 'Added to the collection',
+            event_date: '2025-01-01',
+            created_at: '2025-01-01T10:00:00.000Z',
+          },
+        ],
+        total: 1,
+        summary: {
+          books_added: 1,
+          status_changes: 0,
+          progress_updates: 0,
+          completed_events: 0,
+          abandoned_events: 0,
+        },
+      });
+    }
+    if (pathname === '/api/stats' && method === 'GET') {
+      return reply(200, {
+        total_books: books.length,
+        read_books: books.filter((b) => b.reading_status === 'read').length,
+        unread_books: books.filter((b) => b.reading_status === 'unread').length,
+        reading_books: books.filter((b) => b.reading_status === 'reading').length,
+        abandoned_books: books.filter((b) => b.reading_status === 'abandoned').length,
+        completed_over_time: [],
+        activity_over_time: [],
+        added_over_time: [],
+        genre_distribution: [],
+        category_distribution: [],
+        tag_distribution: [],
+        recently_added: [],
+        books_with_start_date: 0,
+        books_with_completion_date: 0,
+        reading_start_dates: [],
+        completion_dates: [],
+      });
+    }
+
     if (path.startsWith('/api/catalog/search') && method === 'GET') {
       if (catalogFailures > 0) {
         catalogFailures -= 1;
@@ -174,6 +269,59 @@ function installFakeApi(initialBooks: Book[], options: FakeApiOptions = {}) {
       return reply(200, options.notebookSummary ?? { entries: 0, attachments: 0 });
     }
 
+    const detailMatch = /^\/api\/books\/([^/]+)$/.exec(pathname);
+    if (detailMatch && method === 'GET') {
+      const found = books.find((book) => book.id === detailMatch[1]);
+      return found ? reply(200, found) : reply(404, { detail: 'That book is not in the library.' });
+    }
+    const progressMatch = /^\/api\/books\/([^/]+)\/progress$/.exec(pathname);
+    if (progressMatch && method === 'PATCH') {
+      books = books.map((book) => {
+        if (book.id !== progressMatch[1]) return book;
+        const patch = body as Partial<Book>;
+        const current = patch.current_page ?? null;
+        const total = patch.total_pages ?? null;
+        const percentage =
+          patch.reading_percentage ??
+          (current !== null && total ? Math.min(100, Math.round((current / total) * 100)) : null);
+        return {
+          ...book,
+          ...patch,
+          reading_percentage: percentage,
+          stamps: [
+            ...book.stamps.filter((s) => s.stamp_type !== 'added'),
+            ...(patch.completion_date ? [] : []),
+          ],
+        };
+      });
+      const updated = books.find((book) => book.id === progressMatch[1]);
+      return updated ? reply(200, updated) : reply(404, { detail: 'That book is not in the library.' });
+    }
+    const stampsMatch = /^\/api\/books\/([^/]+)\/stamps(?:\/([^/]+))?$/.exec(pathname);
+    if (stampsMatch && method === 'POST') {
+      books = books.map((book) => {
+        if (book.id !== stampsMatch[1]) return book;
+        const stamp = {
+          id: `stamp-${book.stamps.length + 1}`,
+          book_id: book.id,
+          ...(body as Record<string, unknown>),
+          stamp_date: (body as { stamp_date?: string | null }).stamp_date ?? null,
+          created_at: '2025-01-01T00:00:00.000Z',
+        } as Book['stamps'][number];
+        return { ...book, stamps: [...book.stamps, stamp] };
+      });
+      const updated = books.find((book) => book.id === stampsMatch[1]);
+      return reply(201, updated?.stamps.at(-1));
+    }
+    if (stampsMatch && stampsMatch[2] && method === 'DELETE') {
+      books = books.map((book) =>
+        book.id === stampsMatch[1]
+          ? { ...book, stamps: book.stamps.filter((stamp) => stamp.id !== stampsMatch[2]) }
+          : book,
+      );
+      return new Response(null, { status: 204 });
+    }
+
     const match = /^\/api\/books\/([^/]+)(\/status)?$/.exec(pathname);
     const existing = match ? books.find((book) => book.id === match[1]) : undefined;
     if (!match || !existing) return reply(404, { detail: 'That book is not in the library.' });
@@ -218,6 +366,7 @@ const library = [
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  window.localStorage.clear();
 });
 
 describe('the library', () => {
@@ -623,6 +772,239 @@ describe('the library', () => {
       expect(await log(desk).findByText('Very well, I shall leave your collection exactly as it is.')).toBeTruthy();
       expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
       expect(screen.getByRole('button', { name: 'Jane Eyre by Charlotte Brontë. Read.' })).toBeTruthy();
+    });
+  });
+
+  describe('reading management', () => {
+    it('shelves a book as Abandoned while keeping its notebook', async () => {
+      const { calls } = installFakeApi(library, { notebookSummary: { entries: 3, attachments: 1 } });
+      const user = userEvent.setup();
+      render(<LibraryPage />);
+
+      await user.click(await screen.findByRole('button', { name: /^Dracula by Bram Stoker/ }));
+      const detail = await screen.findByRole('dialog', { name: 'Dracula' });
+      expect(within(detail).getByRole('button', { name: 'Open notebook (3)' })).toBeTruthy();
+
+      await user.click(within(detail).getByRole('radio', { name: 'Abandoned' }));
+      const abandoned = screen.getByRole('region', { name: 'Abandoned' });
+      await waitFor(() =>
+        expect(within(abandoned).getByRole('button', { name: 'Dracula by Bram Stoker. Abandoned.' })).toBeTruthy(),
+      );
+      expect(within(detail).getByRole('button', { name: 'Open notebook (3)' })).toBeTruthy();
+      expect(calls).toContainEqual({
+        method: 'PATCH',
+        path: '/api/books/book-1/status',
+        body: { reading_status: 'abandoned' },
+      });
+    });
+
+    it('records optional reading progress and custom stamps', async () => {
+      const { calls } = installFakeApi(library);
+      const user = userEvent.setup();
+      render(<LibraryPage />);
+
+      await user.click(await screen.findByRole('button', { name: /^Piranesi by Susanna Clarke/ }));
+      const detail = await screen.findByRole('dialog', { name: 'Piranesi' });
+
+      await user.click(within(detail).getByText('Edit reading progress'));
+      await user.type(within(detail).getByLabelText('Current page'), '50');
+      await user.type(within(detail).getByLabelText('Total pages'), '200');
+      await user.type(within(detail).getByLabelText('Date started'), '2026-01-10');
+      await user.click(within(detail).getByRole('button', { name: 'Save progress' }));
+
+      await waitFor(() => expect(within(detail).getByText('Reading progress saved.')).toBeTruthy());
+      expect(within(detail).getByText('Page 50 of 200 · 25% read')).toBeTruthy();
+      expect(within(detail).getByText('Started: 2026-01-10')).toBeTruthy();
+      expect(calls).toContainEqual({
+        method: 'PATCH',
+        path: '/api/books/book-2/progress',
+        body: {
+          current_page: 50,
+          total_pages: 200,
+          reading_percentage: 25,
+          reading_start_date: '2026-01-10',
+          last_reading_date: null,
+          completion_date: null,
+        },
+      });
+
+      await user.click(within(detail).getByText('Customize stamps'));
+      await user.type(within(detail).getByLabelText('Custom wording'), 'Signed copy');
+      await user.type(within(detail).getByLabelText('Date (optional)'), '2026-02-03');
+      await user.click(within(detail).getByRole('button', { name: 'Place stamp' }));
+
+      expect(await within(detail).findByText('Signed copy')).toBeTruthy();
+      expect(within(detail).getByText('2026-02-03')).toBeTruthy();
+      expect(calls.some((call) => call.method === 'POST' && call.path === '/api/books/book-2/stamps')).toBe(true);
+
+      await user.click(within(detail).getByRole('button', { name: 'Remove stamp: Signed copy' }));
+      await waitFor(() => expect(within(detail).queryByText('Signed copy')).toBeNull());
+      expect(calls.some((call) => call.method === 'DELETE' && call.path.startsWith('/api/books/book-2/stamps/'))).toBe(true);
+    });
+
+    it('searches, filters, sorts and shows the recorded reading ledger', async () => {
+      installFakeApi(library);
+      const user = userEvent.setup();
+      render(<LibraryPage />);
+      await screen.findByRole('region', { name: 'Unread' });
+
+      await user.type(screen.getByLabelText('Search the collection'), 'Susanna');
+      await waitFor(() => expect(document.querySelectorAll('[data-book-id]')).toHaveLength(1));
+      expect(screen.getByRole('button', { name: /^Piranesi by Susanna Clarke/ })).toBeTruthy();
+      await user.clear(screen.getByLabelText('Search the collection'));
+
+      await user.selectOptions(screen.getByLabelText('Filter by status'), 'read');
+      await waitFor(() => expect(document.querySelectorAll('[data-book-id]')).toHaveLength(1));
+      expect(screen.getByRole('button', { name: /^Jane Eyre/ })).toBeTruthy();
+      await user.selectOptions(screen.getByLabelText('Filter by status'), '');
+
+      await user.selectOptions(screen.getByLabelText('Sort by'), 'title');
+      await user.click(screen.getByRole('button', { name: /^Sort (ascending|descending)$/ }));
+      await waitFor(() => expect(document.querySelectorAll('[data-book-id]')).toHaveLength(3));
+
+      await user.click(screen.getByRole('button', { name: 'Ledger & stats' }));
+      const ledger = await screen.findByRole('dialog', { name: 'Reading ledger & statistics' });
+      expect(within(ledger).getByText('Dracula')).toBeTruthy();
+      expect(within(ledger).getByText('Added to the library')).toBeTruthy();
+      await user.click(within(ledger).getByRole('tab', { name: 'Statistics' }));
+      expect(within(ledger).getByText('Total volumes')).toBeTruthy();
+      expect(within(ledger).getByText('Completed over time (recorded dates only)')).toBeTruthy();
+    });
+
+    it('lets the reader choose multiple preset and custom categories and tags', async () => {
+      const { calls } = installFakeApi(library);
+      const user = userEvent.setup();
+      render(<LibraryPage />);
+      await screen.findByRole('region', { name: 'Unread' });
+
+      await user.click(screen.getByRole('button', { name: 'Add a book' }));
+      const form = await screen.findByRole('dialog', { name: 'Add a book to the library' });
+      await user.type(within(form).getByLabelText(/^Title/), 'The Left Hand of Darkness');
+      await user.type(within(form).getByLabelText(/^Author/), 'Ursula K. Le Guin');
+      await user.click(within(form).getByRole('checkbox', { name: 'Fiction' }));
+      await user.type(within(form).getByLabelText('New category'), 'Classic');
+      await user.click(within(form).getAllByRole('button', { name: 'Add' })[0]);
+      await user.click(within(form).getByRole('checkbox', { name: 'Favourite' }));
+      await user.type(within(form).getByLabelText('New tag'), 'Signed');
+      await user.click(within(form).getAllByRole('button', { name: 'Add' })[1]);
+      await user.click(within(form).getByRole('button', { name: 'Shelve this book' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      const post = calls.find((call) => call.method === 'POST' && call.path === '/api/books');
+      expect(post?.body).toMatchObject({
+        categories: ['Fiction', 'Classic'],
+        tags: ['Favourite', 'Signed'],
+      });
+    });
+  });
+
+  describe('atmospheres, animation and ambience', () => {
+    const PRESET_NAMES = [
+      'Rainy Afternoon',
+      'Golden Morning',
+      'Midnight Library',
+      'Autumn Evening',
+      'Winter Evening',
+      'Spring Morning',
+      'Foggy Library',
+      'Candlelight',
+      'Summer Afternoon',
+    ];
+
+    async function openAtmosphere(user: ReturnType<typeof userEvent.setup>) {
+      installFakeApi(library);
+      render(<LibraryPage />);
+      await screen.findByRole('region', { name: 'Unread' });
+      await user.click(screen.getByRole('button', { name: 'Atmosphere' }));
+      return screen.findByRole('dialog', { name: 'Atmosphere & ambience' });
+    }
+
+    it('offers all nine presets, applies them to the room and persists the choice', async () => {
+      const user = userEvent.setup();
+      const dialog = await openAtmosphere(user);
+      const radios = within(dialog).getAllByRole('radio', { name: /./ });
+      expect(radios).toHaveLength(9);
+      expect(PRESET_NAMES.every((name) => within(dialog).queryByText(name))).toBe(true);
+
+      for (const name of PRESET_NAMES) {
+        await user.click(within(dialog).getByText(name));
+        expect(document.querySelector('.library')?.getAttribute('data-atmosphere')).toBeTruthy();
+      }
+
+      await user.click(within(dialog).getByText('Candlelight'));
+      await user.click(within(dialog).getByRole('button', { name: 'Return to the library' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(document.querySelector('.library')?.getAttribute('data-atmosphere')).toBe('candlelight');
+      expect(document.querySelector('.weather-layer')?.getAttribute('data-effect')).toBe('embers');
+      expect(document.querySelector('.room-details')).toBeTruthy();
+      expect(document.querySelector('.room-details__clock')).toBeTruthy();
+      expect(document.querySelector('.room-details__window')).toBeTruthy();
+      expect(document.querySelector('.room-details__desk')).toBeTruthy();
+      expect(document.querySelector('.room-details__ladder')).toBeTruthy();
+      expect(document.querySelector('.desk__candle')).toBeTruthy();
+      expect(document.querySelector('.bookcase')).toBeTruthy();
+
+      const stored = JSON.parse(window.localStorage.getItem('little-library:atmosphere:v1') ?? '{}');
+      expect(stored).toMatchObject({ atmosphere: 'candlelight', soundEnabled: false, intensity: 0.7, volume: 0.5 });
+
+      // Remounting restores the persisted atmosphere, with sound still off.
+      cleanup();
+      installFakeApi(library);
+      render(<LibraryPage />);
+      await screen.findByRole('region', { name: 'Unread' });
+      expect(document.querySelector('.library')?.getAttribute('data-atmosphere')).toBe('candlelight');
+    });
+
+    it('keeps sound off by default and controls sound, intensity and volume', async () => {
+      const user = userEvent.setup();
+      const dialog = await openAtmosphere(user);
+      const sound = within(dialog).getByRole('checkbox', { name: /Enable ambient sound/ }) as HTMLInputElement;
+      expect(sound.checked).toBe(false);
+      expect((within(dialog).getByLabelText('Ambient volume: 50%') as HTMLInputElement).disabled).toBe(true);
+
+      await user.click(sound);
+      expect(sound.checked).toBe(true);
+      const volume = within(dialog).getByLabelText('Ambient volume: 50%') as HTMLInputElement;
+      expect(volume.disabled).toBe(false);
+      fireEvent.change(volume, { target: { value: '25' } });
+      expect(within(dialog).getByLabelText('Ambient volume: 25%')).toBeTruthy();
+
+      const intensity = within(dialog).getByLabelText('Effect intensity: 70%') as HTMLInputElement;
+      fireEvent.change(intensity, { target: { value: '30' } });
+      expect(within(dialog).getByLabelText('Effect intensity: 30%')).toBeTruthy();
+
+      const stored = JSON.parse(window.localStorage.getItem('little-library:atmosphere:v1') ?? '{}');
+      expect(stored).toMatchObject({ soundEnabled: true, intensity: 0.3, volume: 0.25 });
+
+      await user.click(within(dialog).getByRole('button', { name: 'Reset defaults' }));
+      expect(within(dialog).getByLabelText('Effect intensity: 70%')).toBeTruthy();
+      expect(within(dialog).getByRole('radio', { name: /Rainy Afternoon/ }).hasAttribute('checked')).toBe(true);
+      await waitFor(() => {
+        const reset = JSON.parse(window.localStorage.getItem('little-library:atmosphere:v1') ?? '{}');
+        expect(reset).toMatchObject({
+          atmosphere: 'rainy-afternoon',
+          soundEnabled: false,
+          intensity: 0.7,
+          volume: 0.5,
+        });
+      });
+    });
+
+    it('animates selection, turning the cover and returning to the shelf without breaking controls', async () => {
+      installFakeApi(library);
+      const user = userEvent.setup();
+      render(<LibraryPage />);
+      await screen.findByRole('region', { name: 'Unread' });
+
+      await user.click(screen.getByRole('button', { name: /^Dracula by Bram Stoker/ }));
+      const detail = await screen.findByRole('dialog', { name: 'Dracula' });
+      expect(detail.querySelector('.book3d')).toBeTruthy();
+      await user.click(within(detail).getByRole('button', { name: 'Turn the book around' }));
+      expect(within(detail).getByRole('button', { name: 'Show the front cover' })).toBeTruthy();
+      expect(within(detail).getByRole('button', { name: 'Open notebook' })).toBeTruthy();
+      await user.click(within(detail).getByRole('button', { name: 'Return to the shelves' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Dracula' })).toBeNull());
+      expect(screen.getByRole('button', { name: 'Dracula by Bram Stoker. Unread.' })).toBeTruthy();
     });
   });
 });

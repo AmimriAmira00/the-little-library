@@ -3,7 +3,16 @@ import * as bookRoute from '@/app/api/books/[id]/route';
 import * as catalogImportRoute from '@/app/api/catalog/import/route';
 import * as catalogSearchRoute from '@/app/api/catalog/search/route';
 import * as statusRoute from '@/app/api/books/[id]/status/route';
+import * as progressRoute from '@/app/api/books/[id]/progress/route';
+import * as stampsRoute from '@/app/api/books/[id]/stamps/route';
+import * as stampRoute from '@/app/api/books/[id]/stamps/[stampId]/route';
 import * as booksRoute from '@/app/api/books/route';
+import * as categoriesRoute from '@/app/api/categories/route';
+import * as categoryRoute from '@/app/api/categories/[id]/route';
+import * as tagsRoute from '@/app/api/tags/route';
+import * as tagRoute from '@/app/api/tags/[id]/route';
+import * as historyRoute from '@/app/api/history/route';
+import * as statsRoute from '@/app/api/stats/route';
 import * as healthRoute from '@/app/api/health/route';
 import * as coverRoute from '@/app/api/uploads/covers/[id]/route';
 import * as coversRoute from '@/app/api/uploads/covers/route';
@@ -59,6 +68,16 @@ export async function callApi(method: string, path: string, body?: unknown): Pro
     if (rest.length === 2 && rest[1] === 'status' && method === 'PATCH') {
       return statusRoute.PATCH(request, context(rest[0]));
     }
+    if (rest.length === 2 && rest[1] === 'progress' && method === 'PATCH') {
+      return progressRoute.PATCH(request, context(rest[0]));
+    }
+    if (rest.length === 2 && rest[1] === 'stamps') {
+      if (method === 'GET') return stampsRoute.GET(request, context(rest[0]));
+      if (method === 'POST') return stampsRoute.POST(request, context(rest[0]));
+    }
+    if (rest.length === 3 && rest[1] === 'stamps' && method === 'DELETE') {
+      return stampRoute.DELETE(request, { params: Promise.resolve({ id: rest[0], stampId: rest[2] }) });
+    }
     if (rest.length >= 2 && rest[1] === 'notebook') {
       const bookContext = (entryId = '', attachmentId = '') => ({
         params: Promise.resolve({ id: rest[0], entryId, attachmentId }),
@@ -83,6 +102,31 @@ export async function callApi(method: string, path: string, body?: unknown): Pro
       }
     }
   }
+
+  if (resource === 'categories') {
+    if (rest.length === 0) {
+      if (method === 'GET') return categoriesRoute.GET();
+      if (method === 'POST') return categoriesRoute.POST(request);
+    }
+    if (rest.length === 1) {
+      if (method === 'PUT') return categoryRoute.PUT(request, context(rest[0]));
+      if (method === 'DELETE') return categoryRoute.DELETE(request, context(rest[0]));
+    }
+  }
+
+  if (resource === 'tags') {
+    if (rest.length === 0) {
+      if (method === 'GET') return tagsRoute.GET();
+      if (method === 'POST') return tagsRoute.POST(request);
+    }
+    if (rest.length === 1) {
+      if (method === 'PUT') return tagRoute.PUT(request, context(rest[0]));
+      if (method === 'DELETE') return tagRoute.DELETE(request, context(rest[0]));
+    }
+  }
+
+  if (resource === 'history' && rest.length === 0 && method === 'GET') return historyRoute.GET();
+  if (resource === 'stats' && rest.length === 0 && method === 'GET') return statsRoute.GET();
 
   if (resource === 'uploads') {
     if (rest[0] === 'covers') {

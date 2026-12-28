@@ -1,11 +1,13 @@
-import { sql } from 'drizzle-orm';
+﻿import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   customType,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -15,16 +17,7 @@ import {
 
 /**
  * Database schema used by the Next.js host (Drizzle).
- * `backend/app/models` + the Alembic migration define the same two tables for
- * the FastAPI backend; keep them in step when either changes.
- *
- * Design notes for later versions:
- * - UUID keys so notebook entries, attachments, tags and reading history can
- *   reference books, and so ids can be created offline and synchronised.
- * - `reading_status` is text plus a CHECK constraint (not a PG enum) so new
- *   statuses only need a constraint change.
- * - `publication_date` is a partial ISO date string ("1890", "1890-07",
- *   "1890-07-01") because that is what bibliographic sources actually provide.
+ * Keep in step with backend SQLAlchemy models + Alembic migrations.
  */
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
@@ -52,13 +45,26 @@ export const books = pgTable(
     sourceId: varchar('source_id', { length: 120 }),
     sourceUrl: varchar('source_url', { length: 2048 }),
     categories: jsonb('categories').$type<string[] | null>(),
+    // Version 4 reading progress (all optional).
+    currentPage: integer('current_page'),
+    totalPages: integer('total_pages'),
+    readingPercentage: integer('reading_percentage'),
+    readingStartDate: varchar('reading_start_date', { length: 10 }),
+    lastReadingDate: varchar('last_reading_date', { length: 10 }),
+    completionDate: varchar('completion_date', { length: 10 }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    check('ck_books_reading_status_valid', sql`${table.readingStatus} in ('unread', 'reading', 'read')`),
+    check('ck_books_reading_status_valid', sql`${table.readingStatus} in ('unread', 'reading', 'read', 'abandoned')`),
     check('ck_books_title_not_blank', sql`char_length(btrim(${table.title})) > 0`),
     check('ck_books_author_not_blank', sql`char_length(btrim(${table.author})) > 0`),
+    check('ck_books_current_page_valid', sql`${table.currentPage} is null or ${table.currentPage} >= 0`),
+    check('ck_books_total_pages_valid', sql`${table.totalPages} is null or ${table.totalPages} > 0`),
+    check(
+      'ck_books_reading_percentage_valid',
+      sql`${table.readingPercentage} is null or (${table.readingPercentage} >= 0 and ${table.readingPercentage} <= 100)`,
+    ),
     index('ix_books_reading_status').on(table.readingStatus),
     uniqueIndex('uq_books_source_identity')
       .on(table.sourceProvider, table.sourceId)
@@ -124,5 +130,103 @@ export const notebookAttachments = pgTable(
   (table) => [
     index('ix_notebook_attachments_entry_id').on(table.entryId),
     index('ix_notebook_attachments_book_id').on(table.bookId),
+  ],
+);
+
+/** Reusable book categories (preset + custom). */
+export const categories = pgTable(
+  'categories',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: varchar('name', { length: 80 }).notNull(),
+    slug: varchar('slug', { length: 80 }).notNull(),
+    isPreset: boolean('is_preset').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('uq_categories_slug').on(table.slug),
+    check('ck_categories_name_not_blank', sql`char_length(btrim(${table.name})) > 0`),
+  ],
+);
+
+/** Reusable book tags. */
+export const tags = pgTable(
+  'tags',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: varchar('name', { length: 60 }).notNull(),
+    slug: varchar('slug', { length: 60 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('uq_tags_slug').on(table.slug),
+    check('ck_tags_name_not_blank', sql`char_length(btrim(${table.name})) > 0`),
+  ],
+);
+
+/** Many-to-many link between books and tags. */
+export const bookTags = pgTable(
+  'book_tags',
+  {
+    bookId: uuid('book_id')
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    tagId: uuid('tag_id')
+      .notNull()
+      .references(() => tags.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.bookId, table.tagId], name: 'pk_book_tags' }),
+    index('ix_book_tags_tag_id').on(table.tagId),
+  ],
+);
+
+/** Decorative stamps / labels on books. */
+export const bookStamps = pgTable(
+  'book_stamps',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bookId: uuid('book_id')
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    stampType: varchar('stamp_type', { length: 24 }).notNull(),
+    label: varchar('label', { length: 80 }).notNull(),
+    stampDate: varchar('stamp_date', { length: 10 }),
+    style: varchar('style', { length: 16 }).notNull().default('wax'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('ix_book_stamps_book_id').on(table.bookId),
+    uniqueIndex('uq_book_stamps_book_type').on(table.bookId, table.stampType),
+    check(
+      'ck_book_stamps_type',
+      sql`${table.stampType} in ('added', 'finished', 'favourite', 'important', 'abandoned', 'custom')`,
+    ),
+    check('ck_book_stamps_style', sql`${table.style} in ('wax', 'ink', 'ribbon')`),
+  ],
+);
+
+/** Recorded reading events (never inferred). */
+export const readingEvents = pgTable(
+  'reading_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bookId: uuid('book_id')
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    eventType: varchar('event_type', { length: 32 }).notNull(),
+    fromStatus: varchar('from_status', { length: 16 }),
+    toStatus: varchar('to_status', { length: 16 }),
+    detail: text('detail'),
+    eventDate: varchar('event_date', { length: 10 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('ix_reading_events_book_id').on(table.bookId),
+    index('ix_reading_events_event_date').on(table.eventDate),
+    check(
+      'ck_reading_events_type',
+      sql`${table.eventType} in ('added', 'status_changed', 'reading_started', 'progress_updated', 'completed', 'abandoned', 'stamp_added')`,
+    ),
   ],
 );

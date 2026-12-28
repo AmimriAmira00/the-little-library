@@ -36,12 +36,21 @@ export const SHELVES: readonly ShelfDefinition[] = [
     caption: 'Finished and returned to the shelf',
     emptyMessage: 'Finished books will be shelved here.',
   },
+  {
+    status: 'abandoned',
+    id: 'shelf-abandoned',
+    title: 'Abandoned',
+    navLabel: 'Abandoned',
+    caption: 'Set aside, kept for the record',
+    emptyMessage: 'Books set aside will rest here, with their notes and details intact.',
+  },
 ];
 
 export const STATUS_LABELS: Record<ReadingStatus, string> = {
   unread: 'Unread',
   reading: 'Currently reading',
   read: 'Read',
+  abandoned: 'Abandoned',
 };
 
 export function shelfTitle(status: ReadingStatus): string {
@@ -52,7 +61,7 @@ export type BooksByStatus = Record<ReadingStatus, Book[]>;
 
 /** Decides which shelf every book stands on. */
 export function groupBooksByStatus(books: readonly Book[]): BooksByStatus {
-  const grouped: BooksByStatus = { unread: [], reading: [], read: [] };
+  const grouped: BooksByStatus = { unread: [], reading: [], read: [], abandoned: [] };
   for (const book of books) {
     grouped[book.reading_status].push(book);
   }
@@ -64,10 +73,11 @@ export interface CollectionCounts {
   unread: number;
   reading: number;
   read: number;
+  abandoned: number;
 }
 
 export function countBooks(books: readonly Book[]): CollectionCounts {
-  const counts: CollectionCounts = { total: books.length, unread: 0, reading: 0, read: 0 };
+  const counts: CollectionCounts = { total: books.length, unread: 0, reading: 0, read: 0, abandoned: 0 };
   for (const book of books) {
     counts[book.reading_status] += 1;
   }

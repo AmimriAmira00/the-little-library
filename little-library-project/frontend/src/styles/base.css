@@ -264,3 +264,19 @@ a {
   border-width: 0 1.6px 1.6px 0;
   transform: rotate(42deg);
 }
+
+/* Abandoned: muted violet with a small diagonal ribbon. */
+.sticker--abandoned {
+  --sticker-color: var(--sticker-abandoned, #6c5b7b);
+}
+
+.sticker--abandoned::after {
+  content: '';
+  position: absolute;
+  left: 2.5px;
+  top: 5.5px;
+  width: 8px;
+  height: 2px;
+  background: rgba(248, 239, 217, 0.85);
+  transform: rotate(-32deg);
+}

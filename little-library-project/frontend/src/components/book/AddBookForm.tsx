@@ -3,12 +3,17 @@ import { BOOK_LIMITS, validateBookInput } from '../../features/books/bookValidat
 import { resolveAssetUrl } from '../../services/config';
 import { ApiError, describeError } from '../../services/httpClient';
 import type { Book, BookInput, FieldError, ReadingStatus } from '../../types/book';
+import type { CategoryOption, TagOption } from '../../types/reading';
 import { Modal } from '../ui/Modal';
 import { StatusPicker } from '../ui/StatusPicker';
 
 export interface AddBookFormProps {
   /** When given, the form edits this book instead of adding a new one. */
   book?: Book | null;
+  /** Editable preset and custom categories from the collection vocabulary. */
+  categories?: CategoryOption[];
+  /** Reusable tags from the collection vocabulary. */
+  tags?: TagOption[];
   /**
    * Saves the book. `coverFile` is an image the reader chose to upload; the
    * caller uploads it and puts the resulting address in `cover_image_url`.
@@ -28,7 +33,11 @@ type TextFieldName =
   | 'language'
   | 'genre';
 
-type FormValues = Record<TextFieldName, string> & { reading_status: ReadingStatus };
+type FormValues = Record<TextFieldName, string> & {
+  reading_status: ReadingStatus;
+  categories: string[];
+  tags: string[];
+};
 type FieldErrors = Partial<Record<string, string>>;
 type CoverMode = 'url' | 'upload';
 
@@ -57,7 +66,14 @@ function initialValues(book?: Book | null): FormValues {
     language: book?.language ?? '',
     genre: book?.genre ?? '',
     reading_status: book?.reading_status ?? 'unread',
+    categories: book?.categories ?? [],
+    tags: book?.tags ?? [],
   };
+}
+
+function toggleLabel(values: string[], label: string): string[] {
+  const match = values.find((item) => item.toLocaleLowerCase() === label.toLocaleLowerCase());
+  return match ? values.filter((item) => item !== match) : [...values, label];
 }
 
 function toFieldErrors(errors: FieldError[]): FieldErrors {
@@ -74,7 +90,7 @@ function toFieldErrors(errors: FieldError[]): FieldErrors {
  * The add / edit form. Alongside the librarian, this is how books enter the library; the
  * librarian takes over in Version 2. Validation uses the same rules as the API.
  */
-export function AddBookForm({ book = null, onSubmit, onCancel }: AddBookFormProps) {
+export function AddBookForm({ book = null, categories = [], tags = [], onSubmit, onCancel }: AddBookFormProps) {
   const isEditing = book !== null;
   const existingCover = book?.cover_image_url ?? '';
   const existingIsUpload = existingCover.startsWith('/');
@@ -92,6 +108,8 @@ export function AddBookForm({ book = null, onSubmit, onCancel }: AddBookFormProp
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [focusRequest, setFocusRequest] = useState(0);
+  const [newCategory, setNewCategory] = useState('');
+  const [newTag, setNewTag] = useState('');
 
   // Release the preview of a chosen file when the form closes.
   useEffect(
@@ -241,6 +259,83 @@ export function AddBookForm({ book = null, onSubmit, onCancel }: AddBookFormProp
     );
   };
 
+  const addCustomLabel = (kind: 'categories' | 'tags') => {
+    const raw = kind === 'categories' ? newCategory : newTag;
+    const label = raw.trim();
+    if (!label) return;
+    if (!values[kind].some((item) => item.toLocaleLowerCase() === label.toLocaleLowerCase())) {
+      setValues((current) => ({ ...current, [kind]: [...current[kind], label] }));
+    }
+    if (kind === 'categories') setNewCategory('');
+    else setNewTag('');
+    clearError(kind);
+  };
+
+  const labelField = (
+    kind: 'categories' | 'tags',
+    legend: string,
+    options: CategoryOption[] | TagOption[],
+    value: string,
+    setValueText: (text: string) => void,
+    placeholder: string,
+    limit: number,
+  ) => {
+    const all = [
+      ...options.map((option) => option.name),
+      ...values[kind].filter((name) => !options.some((option) => option.name.toLocaleLowerCase() === name.toLocaleLowerCase())),
+    ];
+    const error = errors[kind];
+    return (
+      <fieldset className="field field--wide label-field">
+        <legend className="field__label">{legend}</legend>
+        <p className="field__hint">Choose several, or type a new one and press Add.</p>
+        <div className="label-field__chips">
+          {all.map((name) => {
+            const checked = values[kind].some((item) => item.toLocaleLowerCase() === name.toLocaleLowerCase());
+            return (
+              <label key={name} className={`label-chip${checked ? ' label-chip--selected' : ''}`}>
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() => {
+                    setValues((current) => ({ ...current, [kind]: toggleLabel(current[kind], name) }));
+                    clearError(kind);
+                  }}
+                />
+                {name}
+              </label>
+            );
+          })}
+        </div>
+        <div className="label-field__new">
+          <input
+            className="field__control"
+            type="text"
+            aria-label={kind === 'categories' ? 'New category' : 'New tag'}
+            placeholder={placeholder}
+            maxLength={limit}
+            value={value}
+            onChange={(event) => setValueText(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                addCustomLabel(kind);
+              }
+            }}
+          />
+          <button type="button" className="btn btn--ink btn--small" onClick={() => addCustomLabel(kind)}>
+            Add
+          </button>
+        </div>
+        {error && (
+          <p className="field__error" role="alert">
+            {error}
+          </p>
+        )}
+      </fieldset>
+    );
+  };
+
   const coverError = errors.cover_image_url;
   const errorCount = Object.keys(errors).length;
 
@@ -378,6 +473,17 @@ export function AddBookForm({ book = null, onSubmit, onCancel }: AddBookFormProp
               </p>
             )}
           </div>
+
+          {labelField(
+            'categories',
+            'Categories',
+            categories,
+            newCategory,
+            setNewCategory,
+            'e.g. Science fiction',
+            BOOK_LIMITS.category,
+          )}
+          {labelField('tags', 'Tags', tags, newTag, setNewTag, 'e.g. Gift, Signed', BOOK_LIMITS.tag)}
         </div>
 
         <div className="modal__actions">

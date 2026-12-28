@@ -34,7 +34,7 @@ def test_blank_title_and_author_are_rejected(client):
             "ftp://example.org/cover.jpg",
             "Enter a web address starting with http:// or https://, or upload an image instead.",
         ),
-        ("reading_status", "lost", "Choose unread, reading or read."),
+        ("reading_status", "lost", "Choose unread, reading, read or abandoned."),
     ],
 )
 def test_invalid_field_values_are_rejected(client, field, value, message):
@@ -73,15 +73,15 @@ def test_malformed_book_id_is_rejected(client):
 def test_unknown_status_filter_is_rejected(client):
     response = client.get("/api/books", params={"status": "lost"})
     assert response.status_code == 422
-    assert _errors(response) == {"status": "Choose unread, reading or read."}
+    assert _errors(response) == {"status": "Choose unread, reading, read or abandoned."}
 
 
-@pytest.mark.parametrize("body", [{}, {"reading_status": "abandoned"}, {"reading_status": None}])
+@pytest.mark.parametrize("body", [{}, {"reading_status": "lost"}, {"reading_status": None}])
 def test_invalid_status_changes_are_rejected(client, make_book, body):
     created = make_book(reading_status="reading")
     response = client.patch(f"/api/books/{created['id']}/status", json=body)
     assert response.status_code == 422
-    assert _errors(response) == {"reading_status": "Choose unread, reading or read."}
+    assert _errors(response) == {"reading_status": "Choose unread, reading, read or abandoned."}
     assert client.get(f"/api/books/{created['id']}").json()["reading_status"] == "reading"
 
 

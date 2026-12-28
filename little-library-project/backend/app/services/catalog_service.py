@@ -28,6 +28,7 @@ from app.services.catalog_providers import (
     normalize_open_library_doc,
     provider_failure_message,
 )
+from app.services.book_service import BookService
 from app.services.cover_service import CoverService
 
 GOOGLE_BOOKS_URL = "https://www.googleapis.com/books/v1/volumes"
@@ -66,9 +67,12 @@ def _client(timeout: float = DEFAULT_TIMEOUT) -> httpx.AsyncClient:
 
 
 class CatalogService:
-    def __init__(self, books: BookRepository, covers: CoverService) -> None:
+    def __init__(
+        self, books: BookRepository, covers: CoverService, book_service: BookService | None = None
+    ) -> None:
         self.books = books
         self.covers = covers
+        self.book_service = book_service
         self.client_factory = _client
 
     async def search(self, query: str, provider: str = "all", limit: int = 12) -> CatalogSearchResponse:
@@ -209,7 +213,10 @@ class CatalogService:
             "categories": merged.categories or None,
         }
         try:
-            return self.books.add(Book(**values))
+            book = self.books.add(Book(**values))
+            if self.book_service is not None:
+                self.book_service.record_added(book)
+            return book
         except IntegrityError:
             # A concurrent import may have won the unique (provider, source_id) race.
             existing = self.find_duplicate(merged)

@@ -1,6 +1,6 @@
 import type { Book } from '@frontend/types/book';
 import type { CatalogEdition, CatalogProvider, CatalogSearchResponse, ProviderStatus } from '@frontend/types/catalog';
-import { bookRepository, type BookValues } from '@/server/books/book.repository';
+import { bookService } from '@/server/books/book.service';
 import { AppError } from '@/server/http/errors';
 import { coverService, COVER_MAX_BYTES } from '@/server/covers/cover.service';
 import {
@@ -50,30 +50,6 @@ async function fetchJson(url: string, init: RequestInit = {}): Promise<unknown> 
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function toBook(row: Awaited<ReturnType<typeof bookRepository.findById>>): Book {
-  if (!row) throw new AppError('That book is not in the library.', 404);
-  return {
-    id: row.id,
-    title: row.title,
-    subtitle: row.subtitle,
-    author: row.author,
-    description: row.description,
-    cover_image_url: row.coverImageUrl,
-    isbn: row.isbn,
-    publisher: row.publisher,
-    publication_date: row.publicationDate,
-    language: row.language,
-    genre: row.genre,
-    source_provider: row.sourceProvider,
-    source_id: row.sourceId,
-    source_url: row.sourceUrl,
-    categories: row.categories,
-    reading_status: row.readingStatus as Book['reading_status'],
-    created_at: row.createdAt.toISOString(),
-    updated_at: row.updatedAt.toISOString(),
-  };
 }
 
 export const catalogService = {
@@ -163,7 +139,7 @@ export const catalogService = {
   },
 
   async loadLocalBooks(): Promise<Book[]> {
-    return (await bookRepository.list()).map(toBook);
+    return (await bookService.list()).items;
   },
 
   findDuplicate(edition: CatalogEdition, books: Book[]): Book | null {
@@ -193,25 +169,30 @@ export const catalogService = {
       }
     }
 
-    const values: BookValues = {
+    return bookService.create({
       title: merged.title,
       subtitle: merged.subtitle,
       author: merged.author,
       description: merged.description,
-      coverImageUrl: coverUrl,
+      cover_image_url: coverUrl,
       isbn: merged.isbn,
       publisher: merged.publisher,
-      publicationDate: merged.publication_date,
+      publication_date: merged.publication_date,
       language: merged.language,
       genre: merged.categories[0] ?? null,
-      readingStatus: 'unread',
-      sourceProvider: merged.provider,
-      sourceId: merged.external_id,
-      sourceUrl: merged.source_url,
+      reading_status: 'unread',
+      source_provider: merged.provider,
+      source_id: merged.external_id,
+      source_url: merged.source_url,
       categories: merged.categories.length > 0 ? merged.categories : null,
-    };
-    const row = await bookRepository.insert(values);
-    return toBook(row);
+      tags: [],
+      current_page: null,
+      total_pages: null,
+      reading_percentage: null,
+      reading_start_date: null,
+      last_reading_date: null,
+      completion_date: null,
+    });
   },
 
   async fetchDetails(edition: CatalogEdition): Promise<CatalogEdition | null> {

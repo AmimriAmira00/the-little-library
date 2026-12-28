@@ -10,27 +10,29 @@
   overflow-x: clip;
 }
 
-/* The library hall, seen dimly behind the bookcase. */
+/* The library hall, seen dimly behind the bookcase. Atmosphere supplies the light. */
 .library__backdrop {
   position: fixed;
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(ellipse 55% 40% at 50% 0%, rgba(255, 186, 104, 0.2), transparent 70%),
-    radial-gradient(ellipse at center, transparent 40%, rgba(0, 0, 0, 0.62) 100%),
-    linear-gradient(180deg, rgba(12, 7, 4, 0.42) 0%, rgba(12, 7, 4, 0.62) 50%, rgba(8, 5, 3, 0.9) 100%),
-    var(--image-hall) center top / cover no-repeat,
-    var(--walnut-900);
+    radial-gradient(ellipse 55% 40% at 50% 0%, var(--atm-hall-glow, rgba(255, 186, 104, 0.2)), transparent 70%),
+    radial-gradient(
+      ellipse at center,
+      transparent 40%,
+      rgba(0, 0, 0, calc(0.62 * var(--atm-vignette-opacity, 0.68))) 100%
+    ),
+    linear-gradient(180deg, var(--atm-hall-top, #26333d), var(--atm-hall-bottom, #11181e)),
+    var(--image-hall) center top / cover no-repeat;
 }
 
-/* ---------- Header ---------- */
-
+/* Atmosphere tints the beam wash without changing the permanent walnut or brass. */
 .library-header {
   position: sticky;
   top: 0;
   z-index: 30;
   background:
-    linear-gradient(180deg, rgba(22, 12, 6, 0.74), rgba(14, 8, 4, 0.9)),
+    linear-gradient(180deg, var(--atm-beam-tint, rgba(22, 12, 6, 0.74)), rgba(14, 8, 4, 0.9)),
     var(--texture-wood) center / 760px auto;
   box-shadow:
     0 1px 0 rgba(0, 0, 0, 0.9),
@@ -211,6 +213,7 @@
 
 .library__main {
   position: relative;
+  z-index: 1;
   flex: 1;
   padding: 0 24px;
 }
@@ -227,7 +230,12 @@
   width: 300px;
   height: 300px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 196, 120, 0.2), rgba(255, 170, 90, 0.07) 42%, transparent 68%);
+  opacity: var(--atm-sconce-opacity, 0.85);
+  background: radial-gradient(
+    circle,
+    var(--atm-sconce-color, rgba(255, 196, 120, 0.2)),
+    transparent 68%
+  );
   pointer-events: none;
 }
 

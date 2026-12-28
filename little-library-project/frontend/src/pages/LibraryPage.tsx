@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { AtmosphereControls } from '../components/atmosphere/AtmosphereControls';
 import { AddBookForm } from '../components/book/AddBookForm';
 import { BookDetail } from '../components/book/BookDetail';
 import { DeleteConfirmation } from '../components/book/DeleteConfirmation';
@@ -7,16 +8,19 @@ import { BookNotebook } from '../components/notebook/BookNotebook';
 import { LibrarianDesk } from '../components/librarian/LibrarianDesk';
 import { BookcaseFrame } from '../components/library/BookcaseFrame';
 import { Bookshelf } from '../components/library/Bookshelf';
-import { LibraryHeader } from '../components/library/LibraryHeader';
+import { LibraryHeader, type LibraryQueryControls } from '../components/library/LibraryHeader';
 import { LibraryLayout } from '../components/library/LibraryLayout';
+import { LibraryLedger } from '../components/library/LibraryLedger';
 import { ErrorState } from '../components/ui/ErrorState';
 import { LoadingState } from '../components/ui/LoadingState';
+import { useAtmosphere } from '../features/atmosphere/useAtmosphere';
 import { countBooks, shelfTitle } from '../features/books/shelves';
 import { useBooks } from '../hooks/useBooks';
-import { booksApi } from '../services/booksApi';
+import { booksApi, type BookQueryParams } from '../services/booksApi';
 import { notebookApi } from '../services/notebookApi';
 import type { Book, BookInput, ReadingStatus } from '../types/book';
 import type { NotebookSummary } from '../types/notebook';
+import type { ProgressInput, StampInput } from '../types/reading';
 
 type FormState = { mode: 'add' } | { mode: 'edit'; book: Book };
 
@@ -39,9 +43,10 @@ interface ShelfFlight {
 /** Scrolls a book's spine into view once it has been rendered on its shelf. */
 function revealSpine(bookId: string): void {
   window.setTimeout(() => {
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     document
       .querySelector<HTMLElement>(`[data-book-id="${bookId}"]`)
-      ?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+      ?.scrollIntoView?.({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
   }, 80);
 }
 
@@ -49,8 +54,45 @@ function revealSpine(bookId: string): void {
  * The library: the one screen of the collection. It owns which book is off the
  * shelf and which dialog is open; data lives in useBooks, visuals in components.
  */
+const DEFAULT_QUERY: LibraryQueryControls = {
+  q: '',
+  status: '',
+  category: '',
+  tag: '',
+  sort: 'created_at',
+  direction: 'desc',
+};
+
 export function LibraryPage() {
-  const { books, phase, errorMessage, reload, createBook, adoptBook, updateBook, changeStatus, deleteBook } = useBooks();
+  const atmosphere = useAtmosphere();
+  const [query, setQuery] = useState<LibraryQueryControls>(DEFAULT_QUERY);
+  const apiQuery = useMemo<BookQueryParams>(
+    () => ({
+      q: query.q,
+      status: query.status || null,
+      category: query.category || null,
+      tag: query.tag || null,
+      sort: query.sort,
+      direction: query.direction,
+    }),
+    [query],
+  );
+  const {
+    books,
+    categories,
+    tags,
+    phase,
+    errorMessage,
+    reload,
+    createBook,
+    adoptBook,
+    updateBook,
+    changeStatus,
+    updateProgress,
+    addStamp,
+    refreshBook,
+    deleteBook,
+  } = useBooks(apiQuery);
 
   const [selection, setSelection] = useState<Selection | null>(null);
   const [formState, setFormState] = useState<FormState | null>(null);
@@ -59,6 +101,8 @@ export function LibraryPage() {
   const [notebookSummary, setNotebookSummary] = useState<NotebookSummary | null>(null);
   const [notebookVersion, setNotebookVersion] = useState(0);
   const [isLibrarianOpen, setIsLibrarianOpen] = useState(false);
+  const [isLedgerOpen, setIsLedgerOpen] = useState(false);
+  const [isAtmosphereOpen, setIsAtmosphereOpen] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [flight, setFlight] = useState<ShelfFlight | null>(null);
@@ -82,9 +126,13 @@ export function LibraryPage() {
     return () => window.clearTimeout(timer);
   }, [highlightedId, selection]);
 
-  const handleSelectBook = useCallback((book: Book, origin: DOMRect) => {
-    setSelection({ id: book.id, origin });
-  }, []);
+  const handleSelectBook = useCallback(
+    (book: Book, origin: DOMRect) => {
+      atmosphere.playAccent('footsteps');
+      setSelection({ id: book.id, origin });
+    },
+    [atmosphere.playAccent],
+  );
 
   const handleCloseDetail = useCallback(() => setSelection(null), []);
 
@@ -134,6 +182,7 @@ export function LibraryPage() {
       announce(`The record for “${updated.title}” was updated.`);
     } else {
       const created = await createBook(payload);
+      atmosphere.playAccent('bookPlace');
       setHighlightedId(created.id);
       announce(`“${created.title}” was placed on the ${shelfTitle(created.reading_status)} shelf.`);
       revealSpine(created.id);
@@ -147,6 +196,28 @@ export function LibraryPage() {
       setHighlightedId(updated.id);
     },
     [changeStatus],
+  );
+
+  const handleUpdateProgress = useCallback(
+    async (book: Book, progress: ProgressInput) => {
+      await updateProgress(book.id, progress);
+    },
+    [updateProgress],
+  );
+
+  const handleAddStamp = useCallback(
+    async (book: Book, stamp: StampInput) => {
+      await addStamp(book.id, stamp);
+    },
+    [addStamp],
+  );
+
+  const handleRemoveStamp = useCallback(
+    async (book: Book, stampId: string) => {
+      await booksApi.removeStamp(book.id, stampId);
+      await refreshBook(book.id);
+    },
+    [refreshBook],
   );
 
   // Animate a librarian-imported volume from her desk onto its new shelf.
@@ -169,10 +240,11 @@ export function LibraryPage() {
     (book: Book) => {
       const from = deskRef.current?.getBoundingClientRect() ?? null;
       setIsLibrarianOpen(false);
+      atmosphere.playAccent('bookPlace');
       setFlight({ book, from, to: null });
       announce(`“${book.title}” was placed on the ${shelfTitle(book.reading_status)} shelf.`);
     },
-    [announce],
+    [announce, atmosphere.playAccent],
   );
 
   const finishFlight = useCallback(() => {
@@ -203,11 +275,21 @@ export function LibraryPage() {
   return (
     <MotionConfig reducedMotion="user">
       <LibraryLayout
+        atmosphere={atmosphere.atmosphere}
+        cssVariables={atmosphere.cssVariables}
+        intensity={atmosphere.settings.intensity}
+        reducedMotion={atmosphere.prefersReducedMotion}
         header={
           <LibraryHeader
             counts={counts}
             onAddBook={openAddForm}
             onTalkToLibrarian={() => setIsLibrarianOpen(true)}
+            onOpenAtmosphere={() => setIsAtmosphereOpen(true)}
+            onOpenLedger={() => setIsLedgerOpen(true)}
+            query={query}
+            onQueryChange={setQuery}
+            categories={categories}
+            tags={tags}
           />
         }
       >
@@ -242,6 +324,10 @@ export function LibraryPage() {
           onOpenNotebook={setNotebookBook}
           onDelete={setDeleteTarget}
           onChangeStatus={handleChangeStatus}
+          onUpdateProgress={handleUpdateProgress}
+          onAddStamp={handleAddStamp}
+          onRemoveStamp={handleRemoveStamp}
+          onPlayAccent={atmosphere.playAccent}
           notebookSummary={notebookSummary}
         />
       )}
@@ -262,8 +348,28 @@ export function LibraryPage() {
           <AddBookForm
             key={formState.mode === 'edit' ? formState.book.id : 'new-book'}
             book={formState.mode === 'edit' ? formState.book : null}
+            categories={categories}
+            tags={tags}
             onSubmit={handleSubmitBook}
             onCancel={() => setFormState(null)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isLedgerOpen && <LibraryLedger key="ledger" onClose={() => setIsLedgerOpen(false)} />}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isAtmosphereOpen && (
+          <AtmosphereControls
+            key="atmosphere"
+            settings={atmosphere.settings}
+            onSelect={atmosphere.setAtmosphere}
+            onSoundChange={atmosphere.setSoundEnabled}
+            onIntensityChange={atmosphere.setIntensity}
+            onVolumeChange={atmosphere.setVolume}
+            onClose={() => setIsAtmosphereOpen(false)}
           />
         )}
       </AnimatePresence>

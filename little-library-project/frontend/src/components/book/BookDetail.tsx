@@ -6,10 +6,13 @@ import { getSpineAppearance } from '../../features/books/spineStyle';
 import { useDialogBehavior } from '../../hooks/useDialogBehavior';
 import { describeError } from '../../services/httpClient';
 import type { Book, ReadingStatus } from '../../types/book';
+import type { ProgressInput, StampInput } from '../../types/reading';
 import { StatusPicker } from '../ui/StatusPicker';
 import { StatusSticker } from '../ui/StatusSticker';
 import { BookBackCover } from './BookBackCover';
 import { BookCover } from './BookCover';
+import { BookStamps } from './BookStamps';
+import { ReadingProgressPanel } from './ReadingProgressPanel';
 
 export interface BookDetailProps {
   book: Book;
@@ -20,6 +23,10 @@ export interface BookDetailProps {
   onOpenNotebook: (book: Book) => void;
   onDelete: (book: Book) => void;
   onChangeStatus: (book: Book, status: ReadingStatus) => Promise<void>;
+  onUpdateProgress?: (book: Book, progress: ProgressInput) => Promise<void>;
+  onAddStamp?: (book: Book, stamp: StampInput) => Promise<void>;
+  onRemoveStamp?: (book: Book, stampId: string) => Promise<void>;
+  onPlayAccent?: (sound: 'pageTurn' | 'footsteps' | 'bookPlace') => void;
   notebookSummary?: { entries: number; attachments: number } | null;
 }
 
@@ -61,6 +68,10 @@ export function BookDetail({
   onOpenNotebook,
   onDelete,
   onChangeStatus,
+  onUpdateProgress,
+  onAddStamp,
+  onRemoveStamp,
+  onPlayAccent,
   notebookSummary,
 }: BookDetailProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -117,7 +128,9 @@ export function BookDetail({
   useDialogBehavior(dialogRef, close);
 
   const flip = () => {
-    if (!closingRef.current) setIsFlipped((current) => !current);
+    if (closingRef.current) return;
+    setIsFlipped((current) => !current);
+    onPlayAccent?.('pageTurn');
   };
 
   const handleStatusChange = async (status: ReadingStatus) => {
@@ -126,6 +139,7 @@ export function BookDetail({
     setStatusNote({ tone: 'info', text: `Moving to the “${shelfTitle(status)}” shelf…` });
     try {
       await onChangeStatus(book, status);
+      onPlayAccent?.('bookPlace');
       setStatusNote({ tone: 'info', text: `Moved to the “${shelfTitle(status)}” shelf.` });
     } catch (error) {
       // The picker falls back to the shelf the book is really on.
@@ -232,6 +246,21 @@ export function BookDetail({
             ))}
           </dl>
 
+          {(book.categories?.length || book.tags.length > 0) && (
+            <div className="catalogue-card__labels">
+              {book.categories?.map((category) => (
+                <span key={category} className="catalogue-card__category">
+                  {category}
+                </span>
+              ))}
+              {book.tags.map((tag) => (
+                <span key={tag} className="catalogue-card__tag">
+                  #{tag}
+                </span>
+              ))}
+            </div>
+          )}
+
           {book.description && book.description.length > LONG_DESCRIPTION && (
             <details className="catalogue-card__blurb">
               <summary>Read the full description</summary>
@@ -253,8 +282,31 @@ export function BookDetail({
             {statusNote?.text ?? ''}
           </p>
 
+          {onUpdateProgress && (
+            <ReadingProgressPanel
+              key={`progress-${book.id}`}
+              book={book}
+              onSave={(progress) => onUpdateProgress(book, progress)}
+            />
+          )}
+          {onAddStamp && onRemoveStamp && (
+            <BookStamps
+              key={`stamps-${book.id}`}
+              book={book}
+              onAddStamp={(stamp) => onAddStamp(book, stamp)}
+              onRemoveStamp={(stampId) => onRemoveStamp(book, stampId)}
+            />
+          )}
+
           <div className="catalogue-card__actions">
-            <button type="button" className="btn btn--brass" onClick={() => onOpenNotebook(book)}>
+            <button
+              type="button"
+              className="btn btn--brass"
+              onClick={() => {
+                onPlayAccent?.('pageTurn');
+                onOpenNotebook(book);
+              }}
+            >
               Open notebook
               {notebookSummary && notebookSummary.entries > 0
                 ? ` (${notebookSummary.entries})`

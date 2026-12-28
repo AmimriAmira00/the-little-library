@@ -1,0 +1,799 @@
+/* Version 5: atmosphere layers, weather, room details and customization controls.
+ * The bookcase, shelf boards, status stickers and typography are permanent
+ * (tokens.css + bookshelf.css) and never replaced by an atmosphere.
+ */
+
+/* ---------- Weather and light effects ---------- */
+
+.weather-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: var(--atm-weather-opacity, 0.5);
+  contain: strict;
+}
+
+.weather-layer__particle {
+  position: absolute;
+  top: -12%;
+  display: block;
+  width: calc(4px * var(--p-size, 1));
+  height: calc(4px * var(--p-size, 1));
+  background: var(--p-color, rgba(255, 255, 255, 0.8));
+  opacity: var(--p-end-opacity, 0.7);
+  will-change: transform;
+  animation-name: atm-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes atm-fall {
+  from {
+    transform: translate3d(0, -10vh, 0);
+  }
+  to {
+    transform: translate3d(var(--p-drift, 0px), 115vh, 0);
+  }
+}
+
+@keyframes atm-rise {
+  from {
+    transform: translate3d(0, 105vh, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: var(--p-end-opacity, 0.7);
+  }
+  to {
+    transform: translate3d(var(--p-drift, 0px), -12vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes atm-drift {
+  from {
+    transform: translate3d(-18vw, 0, 0);
+  }
+  to {
+    transform: translate3d(118vw, 0, 0);
+  }
+}
+
+@keyframes atm-twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: var(--p-end-opacity, 0.8);
+  }
+}
+
+@keyframes atm-flicker {
+  0%,
+  100% {
+    opacity: var(--atm-sconce-opacity, 1);
+  }
+  38% {
+    opacity: calc(var(--atm-sconce-opacity, 1) * 0.86);
+  }
+  62% {
+    opacity: calc(var(--atm-sconce-opacity, 1) * 1.06);
+  }
+  80% {
+    opacity: calc(var(--atm-sconce-opacity, 1) * 0.92);
+  }
+}
+
+/* Rain: narrow angled streaks. */
+.weather-layer--rain .weather-layer__particle {
+  top: -25%;
+  width: 1.4px;
+  height: 24px;
+  border-radius: 0;
+  background: linear-gradient(180deg, transparent, var(--p-color));
+}
+
+/* Snow and petals: softer, wider drifting shapes. */
+.weather-layer--snow .weather-layer__particle,
+.weather-layer--petals .weather-layer__particle,
+.weather-layer--leaves .weather-layer__particle {
+  border-radius: 60% 40% 55% 45%;
+  animation-name: atm-fall;
+}
+
+.weather-layer--petals .weather-layer__particle {
+  width: calc(6px * var(--p-size, 1));
+  height: calc(4px * var(--p-size, 1));
+  border-radius: 80% 10% 80% 10%;
+}
+
+.weather-layer--leaves .weather-layer__particle {
+  width: calc(7px * var(--p-size, 1));
+  height: calc(4px * var(--p-size, 1));
+  border-radius: 90% 10% 90% 10%;
+}
+
+/* Stars, dust motes, embers: gentle upward drift or still twinkle. */
+.weather-layer--motes .weather-layer__particle,
+.weather-layer--embers .weather-layer__particle {
+  top: auto;
+  border-radius: 50%;
+  animation-name: atm-rise;
+}
+
+.weather-layer--embers .weather-layer__particle {
+  box-shadow: 0 0 8px var(--p-color);
+}
+
+.weather-layer--stars .weather-layer__particle {
+  top: 4%;
+  border-radius: 50%;
+  box-shadow: 0 0 6px var(--p-color);
+  animation-name: atm-twinkle;
+  animation-timing-function: ease-in-out;
+}
+
+/* Fog: wide, slow horizontal bands. */
+.weather-layer--fog .weather-layer__particle {
+  top: 10%;
+  width: 36vw;
+  height: 12vh;
+  border-radius: 50%;
+  filter: blur(18px);
+  background: var(--p-color);
+  animation-name: atm-drift;
+  animation-timing-function: ease-in-out;
+}
+
+/* Sunbeams: two quiet diagonal shafts plus dust motes. */
+.weather-layer__beam {
+  position: absolute;
+  top: -10%;
+  width: 26vw;
+  height: 130%;
+  background: linear-gradient(90deg, transparent, var(--p-color, rgba(255, 240, 190, 0.2)), transparent);
+  transform: rotate(18deg);
+  opacity: 0.45;
+}
+
+.weather-layer__beam--one {
+  left: 16%;
+}
+
+.weather-layer__beam--two {
+  left: 58%;
+  width: 18vw;
+  opacity: 0.3;
+}
+
+/* Living flame only where the preset calls for flicker and intensity is above zero. */
+.library__sconce,
+.desk__candle-flame,
+.desk__lantern-glass {
+  animation: var(--atm-flicker-animation, none) 3.6s ease-in-out infinite;
+}
+
+/* ---------- Non-interactive library details ---------- */
+
+.room-details {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.room-details__clock,
+.room-details__window,
+.room-details__ladder,
+.room-details__desk,
+.room-details__plant {
+  position: absolute;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.55));
+}
+
+/* Vintage wall clock in the hall space above the bookcase. */
+.room-details__clock {
+  top: 6px;
+  left: 24px;
+  width: 62px;
+  height: 62px;
+}
+
+.room-details__clock-face {
+  width: 100%;
+  height: 100%;
+}
+
+.clock__case {
+  fill: #4a2f18;
+  stroke: var(--brass-500);
+  stroke-width: 2.5;
+}
+
+.clock__dial {
+  fill: #e8d7ae;
+  stroke: var(--brass-600);
+  stroke-width: 1.5;
+}
+
+.clock__mark {
+  stroke: #4a3521;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.clock__hand {
+  stroke: #24170d;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.clock__hand--minute {
+  stroke-width: 1.3;
+}
+
+.clock__pin {
+  fill: var(--brass-600);
+}
+
+/* Arched window in the upper right of the hall. */
+.room-details__window {
+  top: 0;
+  right: 24px;
+  width: 108px;
+  height: 128px;
+}
+
+.window__pane {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: 4px solid #3d2513;
+  border-radius: 52px 52px 3px 3px;
+  box-shadow:
+    inset 0 0 18px rgba(0, 0, 0, 0.5),
+    0 0 0 1px var(--brass-600);
+  background: linear-gradient(180deg, var(--atm-window-sky), var(--atm-window-horizon));
+}
+
+.window__sky {
+  position: absolute;
+  inset: 0;
+}
+
+.window__sun,
+.window__moon {
+  position: absolute;
+  top: 18%;
+  right: 22%;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ffe4a3;
+  box-shadow: 0 0 24px 8px rgba(255, 220, 150, 0.45);
+}
+
+.window__moon {
+  background: #e6eefc;
+  box-shadow: 0 0 18px 6px rgba(190, 212, 255, 0.35);
+}
+
+.window__landscape {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 70%;
+}
+
+.window__hill--back {
+  fill: rgba(28, 40, 32, 0.45);
+}
+
+.window__hill--front {
+  fill: rgba(18, 27, 20, 0.65);
+}
+
+.window__tree {
+  fill: none;
+  stroke: rgba(20, 24, 16, 0.6);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.room-details__window--winter .window__hill--back,
+.room-details__window--winter .window__hill--front {
+  fill: rgba(226, 237, 246, 0.7);
+}
+
+.room-details__window--autumn .window__hill--back {
+  fill: rgba(150, 76, 34, 0.5);
+}
+
+.room-details__window--spring .window__hill--back {
+  fill: rgba(96, 138, 92, 0.45);
+}
+
+.window__glass-rain,
+.window__glass-fog {
+  position: absolute;
+  inset: 0;
+  opacity: 0.45;
+}
+
+.window__glass-rain {
+  background: repeating-linear-gradient(
+    104deg,
+    transparent 0 9px,
+    rgba(226, 240, 250, 0.45) 9px 10px,
+    transparent 10px 19px
+  );
+}
+
+.window__glass-fog {
+  background: radial-gradient(ellipse at 50% 60%, rgba(235, 242, 236, 0.65), rgba(235, 242, 236, 0.1));
+}
+
+.window__mullion {
+  position: absolute;
+  background: #3d2513;
+  box-shadow: 0 0 0 1px rgba(207, 174, 94, 0.35);
+}
+
+.window__mullion--vertical {
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 2px);
+  width: 4px;
+}
+
+.window__mullion--horizontal {
+  left: 0;
+  right: 0;
+  top: 56%;
+  height: 4px;
+}
+
+.window__sill {
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  bottom: -4px;
+  height: 7px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #6b4526, #332012);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
+}
+
+/* Rolling library ladder, tucked beside the bookcase. */
+.room-details__ladder {
+  top: 70px;
+  left: max(8px, calc(50% - 720px));
+  width: 58px;
+  height: 460px;
+  transform: rotate(-7deg);
+  transform-origin: top center;
+  opacity: 0.75;
+}
+
+.ladder__rail {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #6b4526, #332012);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+
+.ladder__rail--left {
+  left: 0;
+}
+
+.ladder__rail--right {
+  right: 0;
+}
+
+.ladder__rung {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  height: 5px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #8a5b35, #432816);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.45);
+}
+
+/* Reading desk with banker's lamp, stacked books and optional flame/lantern. */
+.room-details__desk {
+  right: max(8px, calc(50% - 730px));
+  bottom: 46px;
+  width: 196px;
+  height: 140px;
+  opacity: 0.85;
+}
+
+.desk__top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 38px;
+  height: 12px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #8a5b35, #4a2c17);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+.desk__front {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 38px;
+  background: linear-gradient(180deg, #4a2c17, #24140a);
+  box-shadow: inset 0 0 0 1px rgba(207, 174, 94, 0.2);
+}
+
+.desk__front::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 8px;
+  bottom: 8px;
+  border: 1px solid rgba(207, 174, 94, 0.28);
+}
+
+.desk__lamp {
+  position: absolute;
+  left: 18px;
+  bottom: 50px;
+  width: 54px;
+  height: 62px;
+}
+
+.desk__lamp-shade {
+  position: absolute;
+  top: 0;
+  left: 4px;
+  width: 48px;
+  height: 18px;
+  border-radius: 24px 24px 4px 4px;
+  background: linear-gradient(180deg, #2c6b4b, #1b4832);
+  box-shadow: 0 0 18px 6px var(--atm-sconce-color, rgba(255, 194, 120, 0.25));
+}
+
+.desk__lamp-stem {
+  position: absolute;
+  top: 16px;
+  left: 25px;
+  width: 4px;
+  height: 44px;
+  background: linear-gradient(90deg, #8f6f2b, #d8b45c);
+}
+
+.desk__lamp-stem::after {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: -9px;
+  width: 22px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--brass-500);
+}
+
+.desk__lamp-pool {
+  position: absolute;
+  bottom: 0;
+  left: -14px;
+  width: 84px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, var(--atm-sconce-color, rgba(255, 196, 120, 0.4)), transparent 72%);
+}
+
+.desk__books {
+  position: absolute;
+  right: 26px;
+  bottom: 50px;
+  width: 72px;
+  height: 22px;
+}
+
+.desk__book {
+  position: absolute;
+  bottom: 0;
+  height: 7px;
+  border-radius: 1px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.desk__book--red {
+  left: 0;
+  width: 56px;
+  background: #7c2226;
+}
+
+.desk__book--green {
+  left: 6px;
+  bottom: 7px;
+  width: 52px;
+  background: #2b5541;
+}
+
+.desk__book--open {
+  left: 12px;
+  bottom: 14px;
+  width: 58px;
+  height: 5px;
+  background: linear-gradient(90deg, #f1e4c6 0 48%, #8f6f2b 48% 52%, #f1e4c6 52%);
+}
+
+.desk__inkwell {
+  position: absolute;
+  right: 10px;
+  bottom: 50px;
+  width: 11px;
+  height: 10px;
+  border-radius: 2px 2px 4px 4px;
+  background: radial-gradient(circle at 50% 25%, #3d5a74, #14202b);
+  box-shadow: 0 0 0 1px var(--brass-600);
+}
+
+.desk__candle {
+  position: absolute;
+  bottom: 50px;
+  left: 86px;
+  width: 14px;
+  height: 34px;
+}
+
+.desk__candle-wax {
+  position: absolute;
+  bottom: 0;
+  left: 3px;
+  width: 8px;
+  height: 20px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #e6d3aa, #f8efd9 60%, #cfb682);
+}
+
+.desk__candle-flame {
+  position: absolute;
+  bottom: 19px;
+  left: 5px;
+  width: 5px;
+  height: 11px;
+  border-radius: 50% 50% 40% 40% / 70% 70% 30% 30%;
+  background: radial-gradient(circle at 50% 70%, #fff4c4, #ffab3d 60%, #d9661c);
+  box-shadow: 0 0 14px 5px rgba(255, 165, 70, 0.5);
+}
+
+.desk__lantern {
+  position: absolute;
+  bottom: 50px;
+  left: 84px;
+  width: 20px;
+  height: 30px;
+  border: 2px solid var(--brass-600);
+  border-radius: 3px 3px 6px 6px;
+}
+
+.desk__lantern-glass {
+  position: absolute;
+  inset: 3px;
+  background: radial-gradient(circle at 50% 60%, #ffd58a, rgba(255, 160, 60, 0.2));
+  box-shadow: 0 0 16px 4px rgba(255, 170, 80, 0.35);
+}
+
+/* Decorative potted fern. */
+.room-details__plant {
+  left: max(8px, calc(50% - 745px));
+  bottom: 30px;
+  width: 68px;
+  height: 96px;
+  opacity: 0.85;
+}
+
+.room-details__plant svg {
+  width: 100%;
+  height: 100%;
+}
+
+.plant__leaf {
+  fill: #3c6145;
+  stroke: #24402c;
+  stroke-width: 1;
+}
+
+.plant__leaf--low {
+  fill: #2d4e36;
+}
+
+.plant__pot {
+  fill: #8a5b35;
+  stroke: #3b2413;
+  stroke-width: 1.5;
+}
+
+.plant__rim {
+  fill: #a06d41;
+  stroke: #3b2413;
+  stroke-width: 1;
+}
+
+/* ---------- Atmosphere controls ---------- */
+
+.atmosphere-controls .modal__panel--lg {
+  max-width: 920px;
+  padding: clamp(18px, 3vw, 28px);
+}
+
+.atmosphere-controls__intro {
+  margin: 6px 0 14px;
+  font-size: 0.86rem;
+  font-style: italic;
+  color: var(--ink-500);
+}
+
+.atmosphere-controls__presets {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.atmosphere-controls__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.atmosphere-card {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid rgba(74, 53, 33, 0.35);
+  border-radius: 3px;
+  background: rgba(248, 239, 217, 0.5);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s,
+    transform 0.15s;
+}
+
+.atmosphere-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--brass-600);
+}
+
+.atmosphere-card--selected {
+  border-color: var(--brass-600);
+  background: rgba(230, 211, 170, 0.85);
+  box-shadow: inset 0 0 0 1px var(--brass-500);
+}
+
+.atmosphere-card input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.atmosphere-card:focus-within {
+  outline: 2px solid var(--brass-600);
+  outline-offset: 2px;
+}
+
+.atmosphere-card__swatch {
+  width: 36px;
+  height: 54px;
+  border: 2px solid #3d2513;
+  border-radius: 18px 18px 2px 2px;
+  background: linear-gradient(180deg, var(--card-sky), var(--card-glow)), var(--walnut-900);
+  box-shadow: inset 0 -10px 14px rgba(0, 0, 0, 0.4), 0 0 10px var(--card-glow);
+}
+
+.atmosphere-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.atmosphere-card__name {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  color: var(--ink-900);
+}
+
+.atmosphere-card__time {
+  font-family: var(--font-engraved);
+  font-size: 0.58rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--brass-800);
+}
+
+.atmosphere-card__description {
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--ink-500);
+}
+
+.atmosphere-controls__settings {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(74, 53, 33, 0.25);
+  background: rgba(248, 239, 217, 0.35);
+}
+
+.atmosphere-controls__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.atmosphere-controls__slider {
+  display: grid;
+  gap: 4px;
+  font-family: var(--font-engraved);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-700);
+}
+
+.atmosphere-controls__slider input[type='range'] {
+  width: 100%;
+  max-width: 360px;
+  accent-color: var(--brass-600);
+}
+
+/* ---------- Mobile and performance guards ---------- */
+
+@media (max-width: 1279px) {
+  .room-details__ladder,
+  .room-details__desk,
+  .room-details__plant {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  /* Decorative furniture is hidden on small screens to save battery and keep tap targets clear. */
+  .room-details {
+    display: none;
+  }
+
+  .weather-layer__particle {
+    filter: none;
+  }
+
+  .atmosphere-controls__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weather-layer,
+  .librarian-sprite,
+  .library__sconce,
+  .desk__candle-flame,
+  .desk__lantern-glass,
+  .atmosphere-card {
+    animation: none !important;
+    transition: none !important;
+  }
+}

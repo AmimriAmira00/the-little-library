@@ -1,243 +1,256 @@
-# The Little Library — Version 2
+# Bookreel
 
-A personal digital library that looks and behaves like an old walnut bookcase. Books stand on the
-shelves spine-out, sorted by reading status; picking one up slides it off the shelf, shows its cover,
-lets you turn it around to read the back, and lets you move it to another shelf.
+A **3D Letterboxd for books.** Your documents folder becomes one room of wooden
+shelves; every book is a spine you can pull out, rate, review, log and list —
+and an AI clerk tells you about **only the books you actually have**.
 
-Version 2 adds **Miss Beatrice Wren**, a pixel-art librarian at her desk inside the library, and a
-complete automated book-management workflow built on Google Books and Open Library. She finds
-matching editions, shows their covers and catalogue details, asks which one you mean and for
-explicit confirmation before shelving or deleting, stores the chosen cover and provenance, prevents
-duplicates, and animates the new volume onto the Unread shelf. Everything is rule-based: **no AI
-model or paid API is required**, and all database operations go through the validated REST API.
-
-## Read this first: there are two ways to run it
-
-The project was specified as **React + Vite** on the frontend and **FastAPI + SQLAlchemy + Alembic**
-on the backend. It was built on a hosting platform that can only build and serve a **Next.js**
-application, so the repository contains both:
-
-| | Requested stack | Hosted-preview stack |
-| --- | --- | --- |
-| Frontend host | Vite (`frontend/`) | Next.js App Router (`src/app/`) |
-| UI code | `frontend/src/` | the same `frontend/src/` |
-| API | FastAPI (`backend/app/`) | Next.js route handlers (`src/app/api/`, `src/server/`) |
-| ORM / migrations | SQLAlchemy / Alembic | Drizzle / `drizzle-kit push` |
-| Tests | pytest (`backend/tests/`) | Vitest (`tests/`) |
-
-Both stacks render the **same React application** and expose the **same REST contract** on the same
-PostgreSQL tables, including all Version 2 catalogue endpoints, so the UI does not know which one
-it is talking to. The cost is that the API exists twice. Decide which one you are keeping later:
-
-- **Leaving the platform:** delete `src/`, `tests/api`, `tests/integration`, `drizzle.config.json`,
-  `next.config.ts` and the Next/Drizzle packages. What remains is the stack as specified.
-- **Staying on the platform:** `backend/` and `frontend/vite.config.mts` cannot run in the hosted
-  preview and can be deleted; the UI in `frontend/src/` stays.
-
-## Prerequisites (Windows)
-
-- Node.js 22 LTS (built and tested on 22; Vite 8 needs at least 20.19)
-- Python 3.11 or newer (only for the FastAPI stack; tested on 3.11)
-- Docker Desktop (for PostgreSQL)
-
-All commands below are for **PowerShell**, run from the repository root unless stated otherwise.
-
-## 1. Environment and database
-
-```powershell
-Copy-Item .env.example .env
-docker compose up -d
-npm install
-```
-
-`docker compose up -d` starts PostgreSQL 16 on port 5432 with a `little_library` database. The
-defaults in `.env.example` match `docker-compose.yml`; see the comments in that file for every variable.
-Version 2 adds an optional `GOOGLE_BOOKS_API_KEY` for higher Google Books rate limits; Open Library
-needs no key.
-
-## 2a. Run the requested stack (FastAPI + Vite)
-
-Backend — first terminal:
-
-```powershell
-cd backend
-py -3 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-alembic upgrade head
-python -m scripts.seed
-uvicorn app.main:app --reload --port 8000
-```
-
-If PowerShell refuses to run the activation script, run
-`Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` first. `python -m scripts.seed` is
-optional: it adds 27 sample books when the library is empty.
-
-Frontend — second terminal, repository root:
-
-```powershell
-npx vite --config frontend/vite.config.mts
-```
-
-Open <http://localhost:5173>. The Vite dev server forwards `/api` to FastAPI on port 8000.
-Interactive API documentation is at <http://localhost:8000/api/docs>.
-
-Production build of the frontend: `npx vite build --config frontend/vite.config.mts` (output in
-`frontend/dist`).
-
-## 2b. Run the hosted-preview stack (Next.js)
-
-```powershell
-npx drizzle-kit push --dialect=postgresql --schema=./src/db/schema.ts --url=postgresql://postgres:postgres@localhost:5432/little_library
-npx tsx scripts/seed.ts
-npm run dev
-```
-
-Open <http://localhost:3000>. Skip the `drizzle-kit push` line if you already ran
-`alembic upgrade head` on the same database: **use one schema tool per database**, since both create
-the same tables. (`drizzle.config.json` is the hosting platform's own configuration and points at its
-database, which is why the URL is passed explicitly here.)
-
-## 3. Tests
-
-```powershell
-# Backend (FastAPI): pytest against a real PostgreSQL database
-cd backend
-.\.venv\Scripts\Activate.ps1
-pytest
-cd ..
-
-# Frontend and Next.js API: Vitest
-npm run typecheck
-npx vitest run
-```
-
-- `pytest` creates and uses a separate database named after yours with `_test` appended
-  (`little_library_test`), rebuilt from the Alembic migrations on every run. It refuses to run against
-  a database whose name does not end in `_test`.
-- `npx vitest run` covers the UI (jsdom), librarian intents, the Next.js API and a UI → API →
-  PostgreSQL integration test. The database-backed suites use the database in `DATABASE_URL`, which
-  must already have the tables (from either schema tool). They only create and delete their own
-  uniquely named rows.
-- `node scripts/api-smoke.mjs http://localhost:8000` (or `:3000`) checks the core book REST contract
-  of a running server over HTTP.
-
-## Talking to the librarian
-
-Click **Talk to the Librarian** in the header. Miss Beatrice Wren stays inside the library alongside
-the shelves; her desk shows her animated pixel-art sprite (idle, greeting, thinking, searching,
-happy, confirming), a dialogue bubble, quick actions, a conversation log with loading states, and a
-message box. Try:
-
-- `I want to add a book.` → `Find The Picture of Dorian Gray` (or give a title directly)
-- `Show me a book I already have.`
-- `I want to delete a book.` → `Jane Eyre` (or `Delete Dracula`)
-- `Cancel` (or `Cancel the current operation.`) at any point
-
-She never adds or removes a book without your explicit choice and confirmation. If several editions
-match, she shows their covers and facts (publisher, date, ISBN, language, categories, description
-when available) and asks which one you meant; if a similar title or an already-shelved edition is
-found, she asks which entry or offers to open the existing one. Missing provider information stays
-blank rather than being invented.
-
-## Project structure
+You can also **add a book by its name alone**: Bookreel looks the title up on
+Open Library, brings back the cover, the first publication year, the page count
+and a short blurb, and **colours the spine with the dominant colour of the cover
+art**. Everything on the shelf is fully editable and deletable.
 
 ```
-.
-├─ frontend/                    React + TypeScript + CSS + Framer Motion (framework-agnostic)
-│  ├─ index.html                Vite entry
-│  ├─ vite.config.mts
-│  └─ src/
-│     ├─ main.tsx               Vite mount point
-│     ├─ pages/                 LibraryPage — composes the library screen and desk-to-shelf flight
-│     ├─ components/
-│     │  ├─ library/            LibraryLayout, LibraryHeader, BookcaseFrame, Bookshelf, ShelfSection, BookSpine
-│     │  ├─ librarian/          LibrarianSprite, LibrarianDesk (character, dialogue, conversation)
-│     │  ├─ book/               BookDetail, BookCover, BookBackCover, AddBookForm, DeleteConfirmation
-│     │  └─ ui/                 Modal, LoadingState, ErrorState, StatusSticker, StatusPicker, Ornaments
-│     ├─ features/
-│     │  ├─ books/              validation, shelf grouping, spine appearance, formatting (+ tests)
-│     │  └─ librarian/          intents, conversation helpers, pixel-art sprite sheet (+ tests)
-│     ├─ hooks/                 useBooks (+ adoptBook), useLibrarian, useDialogBehavior
-│     ├─ services/              config, httpClient, booksApi, catalogApi, librarianApi
-│     ├─ styles/                tokens, base, library, bookshelf, book-detail, forms, librarian
-│     └─ types/                 Book, CatalogEdition and API contract types
-├─ backend/                     FastAPI + SQLAlchemy + Pydantic + Alembic
-│  ├─ app/
-│  │  ├─ api/                   routes (books, catalog, covers, health), router, dependencies
-│  │  ├─ core/                  settings, error contract, normalization helpers
-│  │  ├─ database/              engine, session, declarative base
-│  │  ├─ models/                Book, CoverImage
-│  │  ├─ repositories/          database operations
-│  │  ├─ schemas/               Pydantic request/response models (including catalog)
-│  │  └─ services/              book, cover, catalog_providers and catalog_service
-│  ├─ alembic/                  migration environment and versions (0001, 0002)
-│  ├─ scripts/seed.py           optional demo data
-│  ├─ tests/                    pytest suite (including test_catalog.py)
-│  └─ requirements.txt
-├─ src/                         Next.js host for the hosted preview
-│  ├─ app/                      layout, page (renders frontend/src), api/ route handlers
-│  ├─ db/                       Drizzle schema and client
-│  └─ server/                   books, covers, catalog and http helpers for the route handlers
-├─ tests/                       Vitest: api/, integration/, helpers/
-├─ data/sample-books.json       demo data shared by both seed scripts
-├─ scripts/                     seed.ts (Next.js host), api-smoke.mjs (HTTP contract check)
-├─ public/                      textures, hall image, favicon (served by both hosts)
-├─ docs/ARCHITECTURE.md
-├─ docker-compose.yml           PostgreSQL
-└─ .env.example
+frontend/   HTML + CSS + vanilla JS (no build step, no dependencies)
+backend/    Rust (axum + tokio) — API, scanner, cover pipeline, LLM proxy, store
+library/    the "stock": your document folder (seeded with 13 classics)
+data/       store.json (shelf/diary/lists), catalog.json (added books + edits),
+            covers/ (downloaded artwork), source.json, book_facts.json
 ```
 
-There is one `package.json`, at the root, used by both the Vite and the Next.js host; `frontend/` has
-no `node_modules` of its own. That keeps a single copy of React in the Next.js build.
+![The shelf](docs/01-shelf.png)
+
+---
+
+## Run it
+
+```bash
+cd bookreel
+.\run.bat           # Windows: builds and serves on http://127.0.0.1:8080
+```
+
+or manually:
+
+```bash
+cargo run --manifest-path backend/Cargo.toml
+```
+
+Requires Rust 1.85+. The Rust server serves the frontend too, so there is
+nothing else to start.
+
+---
+
+## The room
+
+| | |
+|---|---|
+| ![A book pulled out of the shelf](docs/02-hover.png) | ![Add a book by name](docs/03-add.png) |
+| Hover a spine and it slides out, cover first | Type a name: covers, year, pages, blurb, genres |
+| ![The book sheet](docs/04-book.png) | ![On a phone](docs/05-mobile.png) |
+| Every field is editable, twice-click to delete | The same shelf on a phone, two rows deep |
+
+The whole app *is* the shelf. There is one screen: a wooden bookcase filling the
+window, with a single bar at the top for search, filters, **+ Add book** and the
+drawers (diary, lists, stats, settings). Nothing else competes with the books.
+
+* Every book is a real `preserve-3d` cuboid: **spine** (the face you see),
+  **front cover**, **page block** and **top edge**, each positioned with
+  `rotateY/rotateX + translateZ`. Books sit *back* from the plank's front edge,
+  the way real books do, so the shelf board stays visible under them.
+* The shelf fills itself from the measured width of the case: book height comes
+  from the viewport, spine thickness from how many books are on show, and the
+  wide-screen room shows one long plank (more rows when the window is short).
+* Hover pulls a book forward out of the shelf and swings its cover into view;
+  clicking opens the detail sheet and leaves the spine standing out.
+* The whole room tilts on a `perspective: 1500px` stage. Drag horizontally to
+  look along the shelves, move the mouse to parallax; **3D** in the toolbar
+  flattens it into a cover grid (and that is the default on phones).
+* Filtering, sorting and search rebuild the shelf live.
+
+---
+
+## Covers and spine colours
+
+`POST /api/books` with just `{title, author}` runs the whole pipeline:
+
+1. **Open Library fielded search** — `search.json?title=…&author=<last name>`.
+   Fielded parameters are used instead of Solr's `intitle:`/`inauthor:` syntax,
+   which silently returns zero results for multi-word titles. Candidates are
+   ranked by exact title match, then by **earliest publication year** (so
+   *Frankenstein* reads 1818, not a 2017 reissue), then by having artwork.
+2. **Metadata back-fill** — year, page count, subjects → genres, subtitle and a
+   short description from the work record (falling back to the first sentence).
+   Nothing you typed is overwritten by the lookup.
+3. **Artwork** — `covers.openlibrary.org/b/id/<cover_i>-L.jpg` downloaded into
+   `data/covers/<bookid>.jpg` and served from `/api/covers/…`, so the shelf never
+   hot-links a third party.
+4. **Thumbnails** — the add dialog's previews come from the same cache via
+   `/api/thumb/:id`, so the browser never hot-links a third party either.
+5. **Spine colour** — the browser draws the cover onto a canvas, samples it
+   (`getImageData`), averages the dominant 4-bit colour buckets, lifts near-black
+   art and calms near-white art, then saves the hex with
+   `POST /api/books/:id/spine`. The spine gradient, its two foil bands and the
+   ink colour of the lettering are all derived from that one value.
+
+Already have a shelf of files? **Settings → Fetch missing covers** runs the same
+lookup for every scanned book, and **Rescan** never overwrites your edits.
+
+---
+
+## Editing (full CRUD)
+
+| Action | Where |
+|---|---|
+| **Create** | `+ Add book` → search Open Library by name, pick a result, or "add offline" and type it in yourself |
+| **Read** | click any spine → cover, blurb, genres, excerpt/opening line, diary entry, clerk card |
+| **Update** | the pencil in the book sheet: title, author, subtitle, year, pages, genres, description, cover URL, spine colour, refetch from Open Library |
+| **Delete** | the bin in the book sheet (click twice to arm). Books added by hand are removed for good; a scanned book is only hidden and its file is untouched — Settings offers "Put N back" |
+
+---
+
+## The Letterboxd features (for books)
+
+| Letterboxd | Here |
+|---|---|
+| Film posters / diary | Book spines / **Diary** with date, rating, review |
+| ½-star ratings | **0.5–5 stars**, half-star click areas, click again to clear |
+| ♥ like | **♡ like**, with orange state |
+| Watched / watchlist | **Read / Reading / To read** shelf states |
+| Rerewatching | **Reread** flag on diary entries |
+| Lists | **Lists** ("shelves within the shelf"), add/remove books |
+| Activity feed | **Recent activity** panel on the shelf page |
+| Stats | **Stats** page: owned, read %, average rating, rating histogram, most-read authors |
+
+Persistence is a single pretty-printed `data/store.json` on the server, written
+atomically on every change, so your shelf survives restarts.
+
+---
+
+## The stock: three ways to connect your books
+
+Open **Sources** in the top bar.
+
+1. **Folder (default).** Any server-side path. Recursively scanned
+   (`pdf, epub, mobi, azw3, txt, md, docx, rtf, djvu, fb2, cbz, odt, html`).
+   Files named `Author - Title.ext` produce the best spines; `Title (Author).ext`
+   also works, and a subfolder name is used as the author if the file has none.
+   Set `BOOKREEL_LIBRARY=/path/to/books` instead of using the UI if you prefer.
+2. **GitHub.** `owner/repo` (+ optional branch and subfolder). Public repos work
+   with no setup via the GitHub REST API; private repos need a token in the form
+   or `GITHUB_TOKEN` in the environment. Each spine links back to the blob.
+3. **Google Drive.** Folder ID + OAuth access token (`GOOGLE_ACCESS_TOKEN`, or
+   pasted into the form). A `GOOGLE_API_KEY` is enough for public folders. Drive
+   needs OAuth — there is no anonymous listing.
+
+The chosen source is remembered in `data/source.json`; **Rescan** re-reads it.
+
+---
+
+## The AI part: a clerk with one narrow job
+
+`POST /api/ai/book { bookId }`
+
+It answers **only** about books on your shelf, and nothing else. Two
+independent guards:
+
+1. **The server refuses the request unless `bookId` is a file that really is in
+   the scanned library** — an unknown id returns `403` with
+   *"Bookreel's clerk only answers about books on your shelf."* There is no free
+   prompt field to smuggle anything else through.
+2. **The prompt is a narrow contract**: describe this one book, return one fixed
+   JSON object (title, author, year, pages, genres, summary, themes, tone, three
+   read-alikes, famous opening line, one publication fact, confidence). Anything
+   outside that shape is discarded, and the reply is parsed leniently but never
+   trusted for fields it did not return.
+
+Fallback chain, always labelled in the UI:
+
+| source badge | when |
+|---|---|
+| `llm · <model>` | a real call to your endpoint succeeded |
+| `local cache` | no key, or the call failed → `data/book_facts.json` (13 classics, hand-checked) |
+| `not connected` | neither → an honest stub that says it does not know |
+
+It never silently invents facts.
+
+### Configure the LLM
+
+Open **Settings → AI clerk** to select NVIDIA, OpenAI, Groq, OpenRouter,
+offline mode or the server environment. Each hosted provider keeps its own
+model and key. Changes apply to the next description request.
+
+Keys are stored in plaintext in `data/clerk.private` (excluded from Git).
+Keep this file private and outside the frontend and library folders.
+Choose **Server environment** for custom OpenAI-compatible endpoints.
+
+Any OpenAI-compatible chat-completions endpoint:
+
+```bash
+export LLM_API_KEY="sk-..."                  # required to leave cache mode
+export LLM_BASE_URL="https://api.openai.com/v1"  # default
+export LLM_MODEL="gpt-4o-mini"               # default
+```
+
+Works equally with OpenRouter, Groq, Together, vLLM, LM Studio or Ollama
+(`http://localhost:11434/v1`, model `llama3.1`). The key never reaches the
+browser — only the Rust server talks to the provider.
+
+---
 
 ## API
 
-Both implementations serve the same contract under `/api`:
-
 | Method | Path | Purpose |
-| --- | --- | --- |
-| GET | `/api/health` | Liveness and database connectivity |
-| GET | `/api/books?status=` | List books, optionally by `unread`, `reading` or `read` → `{ items, total }` |
-| POST | `/api/books` | Create a book → 201 |
-| GET | `/api/books/search?q=` | Find local books by title, author or ISBN → `{ items, total }` |
-| GET | `/api/books/{id}` | One book |
-| PUT | `/api/books/{id}` | Replace a book's details |
-| PATCH | `/api/books/{id}/status` | Change the reading status `{ "reading_status": "read" }` |
-| DELETE | `/api/books/{id}` | Remove a book → 204 |
-| GET | `/api/catalog/search?q=&provider=all\|google_books\|open_library&limit=12` | Search and normalise external catalogues → `{ query, editions, providers, warnings }` |
-| POST | `/api/catalog/import` | Import a chosen `{ edition }` with metadata and cover → 201, or 409 with `duplicate` |
-| POST | `/api/uploads/covers` | Upload a cover image (multipart `file`) → `{ url }` |
-| GET | `/api/uploads/covers/{id}` | Serve an uploaded cover |
+|---|---|---|
+| GET | `/api/health` | liveness |
+| GET | `/api/config` | source, counts, LLM status, token presence |
+| GET | `/api/library` | every scanned book |
+| POST | `/api/rescan` | re-read the current source |
+| POST | `/api/sources/folder` | `{path}` |
+| POST | `/api/sources/github` | `{repo, ref?, subpath?, token?}` |
+| POST | `/api/sources/drive` | `{folderId, token?}` |
+| GET | `/api/state` | profile, shelf, diary, lists |
+| POST | `/api/diary` | `{bookId, rating 0-10, review, liked, reread, readOn}` |
+| DELETE | `/api/diary/:id` | remove an entry |
+| POST | `/api/shelf` | `{bookId, status: read\|reading\|tbr\|none, liked?, rating?}` |
+| POST | `/api/lists` | `{name, description?, bookIds?}` |
+| POST | `/api/lists/:id/books` | `{bookId}` |
+| DELETE | `/api/lists/:id/books/:bookId` | remove book from list |
+| DELETE | `/api/lists/:id` | delete list |
+| GET | `/api/books/search?q=` | Open Library lookup by name (no library write) |
+| POST | `/api/books` | `{title, author?, …}` → new book, cover + metadata attached |
+| PATCH | `/api/books/:id` | edit any field, `refetch:true` re-runs the lookup |
+| DELETE | `/api/books/:id` | remove a manual book / hide a scanned one |
+| POST | `/api/books/:id/cover` | re-fetch just the artwork |
+| POST | `/api/books/:id/spine` | `{color:"#rrggbb"}` |
+| POST | `/api/books/auto-covers` | `{limit?}` → fetch covers for missing spines |
+| POST | `/api/books/unhide-all` | put every hidden book back on the shelf |
+| GET | `/api/covers/:file` | artwork bytes from `data/covers/` |
+| GET | `/api/thumb/:id` | cached Open Library thumbnail for the add dialog |
+| GET | `/api/books/:id/excerpt` | first ~2400 chars of a local text file |
+| GET | `/api/ai/status` | is the clerk connected |
+| POST | `/api/ai/book` | `{bookId}` → description card |
 
-Errors always have the shape `{ "detail": "...", "errors": [{ "field": "title", "message": "..." }] }`
-(`errors` only for validation failures, status 422; 409 adds `duplicate`). Provider failures are
-reported with status 502 when no editions can be returned, or as `warnings` when one provider
-succeeds and the other fails. Details are in `docs/ARCHITECTURE.md`.
+---
 
-## Known limitations
+## Demo data
 
-- The API is implemented twice (see the top of this file).
-- No accounts: the library has a single, unauthenticated owner. Do not expose it to the internet as is.
-- Uploaded covers are stored in PostgreSQL (2 MB limit). That keeps everything in one place for now;
-  object storage is the better home once notebook attachments arrive.
-- The librarian understands a fixed set of intents and phrases (rule-based, deterministic), not free-form
-  language. A future AI model can be added without changing the structured operations.
-- Google Books' shared unauthenticated quota can return HTTP 429; set `GOOGLE_BOOKS_API_KEY` to raise
-  it. Open Library occasionally responds slowly; both providers time out after 15 seconds with an
-  honest message and a retry button rather than inventing data.
-- Provider descriptions are stored as received (HTML stripped), and may contain source-site markup or
-  encoding artefacts. Missing fields stay empty; nothing is fabricated.
-- Books are listed in the order they were added; there is no sorting or pagination yet. Local search is
-  used by the librarian for showing and disambiguating books.
-- Cover images given as web addresses are loaded from the remote site. If one cannot be loaded the
-  cloth-bound cover is shown instead. Nine of the sample books point at covers.openlibrary.org.
-- The test tools are listed under `dependencies` rather than `devDependencies` in `package.json`,
-  because of how the hosting platform installs packages.
+`data/store.json` ships with a small starter diary (3 entries, 2 lists, a few
+shelf states) so the room is not empty on first open. Reset it at any time:
 
-## Reserved for later versions
+```bash
+python3 scripts/seed_demo.py     # restore the demo diary
+rm data/store.json               # or start with a completely clean shelf
+```
 
-Notebooks, quotes, code snippets and attachments; categories and tags as separate tables; reading
-statistics; environmental themes; PWA installation, offline use, cross-device sync and AI features.
-None of these are implemented; `docs/ARCHITECTURE.md` describes what the current version does to
-leave room for them.
+The 13 spines in `library/` are public-domain classics stored as small `.md`
+files — handy for testing the scanner, the excerpt reader and the clerk. Point
+the folder source at your own documents to replace them.
+
+## Notes & limits
+
+* Ratings are stored as `0..10` half-star units (Letterboxd's own scheme).
+* Excerpts only work for local text formats; for GitHub/Drive the "Open file"
+  button links to the original.
+* Drive scans one folder level (no recursion).
+* Covers come from Open Library (no key, no quota on this endpoint — Google Books'
+  anonymous quota is already exhausted, so it is not used).
+* Everything is local-first: plain JSON files, no accounts, no telemetry.

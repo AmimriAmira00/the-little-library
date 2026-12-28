@@ -1,0 +1,105 @@
+{
+  "profile": {
+    "name": "reader",
+    "bio": "Collecting spines, not dust.",
+    "joined": 1794868277941
+  },
+  "shelf": {
+    "f68c35dd82308c915": {
+      "status": "tbr",
+      "liked": false,
+      "rating": 0
+    },
+    "f6d751b9105bdbfb4": {
+      "status": "tbr",
+      "liked": false,
+      "rating": 0
+    },
+    "fbebf411d16bd28be": {
+      "status": "read",
+      "liked": true,
+      "rating": 9
+    },
+    "fdee4ec829974b822": {
+      "status": "read",
+      "liked": false,
+      "rating": 7
+    },
+    "fe6685eada07d218d": {
+      "status": "reading",
+      "liked": false,
+      "rating": 0
+    },
+    "fefb4d704403be0ff": {
+      "status": "read",
+      "liked": true,
+      "rating": 10
+    },
+    "ma638fc0194cb29ee": {
+      "status": "read",
+      "liked": false,
+      "rating": 10
+    }
+  },
+  "diary": [
+    {
+      "id": "e1a28b47f2b5",
+      "bookId": "fbebf411d16bd28be",
+      "title": "Frankenstein; or, The Modern Prometheus",
+      "author": "Mary Shelley",
+      "rating": 9,
+      "review": "The creature's chapters are the best thing in nineteenth-century fiction: it teaches itself to read, it argues with its maker, and nobody in the book lets it finish a sentence in person.",
+      "liked": true,
+      "reread": false,
+      "readOn": "2026-12-18",
+      "createdAt": 1797633077941
+    },
+    {
+      "id": "e1a19e636ab5",
+      "bookId": "fefb4d704403be0ff",
+      "title": "Moby-Dick; or, The Whale",
+      "author": "Herman Melville",
+      "rating": 10,
+      "review": "Read it as a comedy and it opens up completely — Ahab is a monomaniac, but Ishmael is a man who cannot stop telling you about rope.",
+      "liked": true,
+      "reread": true,
+      "readOn": "2026-11-02",
+      "createdAt": 1793658677941
+    },
+    {
+      "id": "e1a12d1782b5",
+      "bookId": "fdee4ec829974b822",
+      "title": "The Time Machine",
+      "author": "H. G. Wells",
+      "rating": 7,
+      "review": "Short, mean, and it ends with the sun going out. The Morlocks are the least frightening thing in it.",
+      "liked": false,
+      "reread": false,
+      "readOn": "2026-10-11",
+      "createdAt": 1791757877941
+    }
+  ],
+  "lists": [
+    {
+      "id": "l1a24d7ba2b5",
+      "name": "Books that broke me",
+      "description": "Reread at your own risk.",
+      "bookIds": [
+        "fbebf411d16bd28be",
+        "fefb4d704403be0ff"
+      ],
+      "createdAt": 1796596277941
+    },
+    {
+      "id": "l1a2a507beb5",
+      "name": "Winter reading",
+      "description": "Long, cold, slow.",
+      "bookIds": [
+        "f68c35dd82308c915",
+        "fdee4ec829974b822",
+        "f6d751b9105bdbfb4"
+      ],
+      "createdAt": 1798065077941
+    }
+  ]
+}

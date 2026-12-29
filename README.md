@@ -1,4 +1,4 @@
-# The Little Library — Version 3
+# The Little Library — Version 6
 
 A personal digital library that looks and behaves like an old walnut bookcase. Books stand on the
 shelves spine-out, sorted by reading status; picking one up slides it off the shelf, shows its cover,
@@ -268,7 +268,8 @@ when one provider succeeds and the other fails. Details are in `docs/ARCHITECTUR
 ## Known limitations
 
 - The API is implemented twice (see the top of this file).
-- No accounts: the library has a single, unauthenticated owner. Do not expose it to the internet as is.
+- Authentication is optional and off by default (`AUTH_ENABLED=false`). Enable it with
+  `AUTH_PASSWORD_HASH` and `SESSION_SECRET` before exposing the library beyond localhost.
 - Uploaded covers are stored in PostgreSQL (2 MB limit); notebook attachments are stored as original
   files under `data/notebook-uploads` (10 MB limit) behind the `AttachmentStorage` interface. Both
   are local to this machine and are not synchronised between devices.
@@ -279,21 +280,33 @@ when one provider succeeds and the other fails. Details are in `docs/ARCHITECTUR
   honest message and a retry button rather than inventing data.
 - Provider descriptions are stored as received (HTML stripped), and may contain source-site markup or
   encoding artefacts. Missing fields stay empty; nothing is fabricated.
-- Books are listed in the order they were added; there is no sorting or pagination yet. Local search is
-  used by the librarian for showing and disambiguating books.
+- Search, filtering and sorting are supported in the collection toolbar (Version 4); there is no
+  server-side pagination beyond the 500-event history and 1000-book sync snapshot limits.
 - Cover images given as web addresses are loaded from the remote site. If one cannot be loaded the
   cloth-bound cover is shown instead. Nine of the sample books point at covers.openlibrary.org.
 - Notebook categories and tags are free-text fields on each entry, not normalized tables; filtering
   and search run inside one book's notebook only. Code snippets support a fixed set of languages
   (plain text, Python, JavaScript, TypeScript, SQL, HTML, CSS, JSON, Bash, Java, C#, C++, Go, Rust,
   Ruby, PHP, Markdown) with a client-side highlighter and are never executed.
-- Unsaved notebook writing is protected by a browser `localStorage` draft for the current book; it
-  is not a cross-device sync mechanism.
+- Unsaved notebook writing is protected by a browser `localStorage` draft for the current book.
+  Saved notebooks sync across devices through the Version 6 offline engine.
 - The test tools are listed under `dependencies` rather than `devDependencies` in `package.json`,
   because of how the hosting platform installs packages.
 
+## Versions 4, 5 and 6
+
+- **Version 4 — Reading management:** four manual-only reading statuses (`unread`, `reading`, `read`,
+  `abandoned`), real-record history and statistics, optional progress, custom wax stamps, categories
+  and tags as shared vocabulary. See `docs/V4_COMPLETION.md`.
+- **Version 5 — Atmosphere and immersion:** four atmospheric themes scoped to `--atm-*` variables,
+  optional Web Audio accents (off by default), reduced-motion and mobile guards. See
+  `docs/V5_COMPLETION.md`.
+- **Version 6 — Installable, offline-capable library:** PWA manifest and service worker, IndexedDB
+  snapshot/notebook/blob cache with an idempotent outbox, optimistic-concurrency conflict resolution,
+  validated ZIP backup/restore, optional single-owner authentication, and responsive/touch polish.
+  See `docs/V6_COMPLETION.md` for installation, sync architecture, backup steps and test results.
+
 ## Reserved for later versions
 
-Reading statistics, environmental themes, PWA installation, offline use, cross-device sync and AI
-features. None of these are implemented; `docs/ARCHITECTURE.md` describes what the current version
-does to leave room for them.
+Free-form AI librarian features (the current librarian is rule-based and deterministic).
+`docs/ARCHITECTURE.md` describes the foundations and contracts.

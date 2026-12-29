@@ -8,7 +8,12 @@ import type {
   StampInput,
   TagListResponse,
 } from '../types/reading';
-import { request } from './httpClient';
+import { ApiError, request } from './httpClient';
+import { getBookRevision, hasOfflineSnapshot, offlineBooks, offlineStats, syncEngine } from '../features/sync/syncEngine';
+
+function offlineRevision(id: string): number | undefined {
+  return getBookRevision(id);
+}
 
 export interface BookQueryParams {
   q?: string;
@@ -33,42 +38,51 @@ function queryString(params: BookQueryParams): string {
 
 /** Every call the interface makes to the REST API. Components never call fetch directly. */
 export const booksApi = {
-  list(params: BookQueryParams = {}): Promise<BookListResponse> {
-    return request<BookListResponse>(`/books${queryString(params)}`);
+  async list(params: BookQueryParams = {}): Promise<BookListResponse> {
+    try {
+      const response = await request<BookListResponse>(`/books${queryString(params)}`);
+      return response;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 0 && hasOfflineSnapshot()) {
+        const items = await offlineBooks(params);
+        return { items, total: items.length };
+      }
+      throw error;
+    }
   },
 
-  get(id: string): Promise<Book> {
-    return request<Book>(`/books/${id}`);
+  async get(id: string): Promise<Book> {
+    try {
+      return await request<Book>(`/books/${id}`);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 0) {
+        const { offlineDb } = await import('../features/sync/offlineDb');
+        const book = (await offlineDb.snapshot())?.books.find((item) => item.id === id);
+        if (book) return book;
+      }
+      throw error;
+    }
   },
 
   create(input: BookInput): Promise<Book> {
-    return request<Book>('/books', { method: 'POST', body: JSON.stringify(input) });
+    return syncEngine.createBook(input);
   },
 
   update(id: string, input: BookInput): Promise<Book> {
-    return request<Book>(`/books/${id}`, { method: 'PUT', body: JSON.stringify(input) });
+    return syncEngine.updateBook(id, input, offlineRevision(id));
   },
 
   updateStatus(id: string, readingStatus: ReadingStatus): Promise<Book> {
-    return request<Book>(`/books/${id}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify({ reading_status: readingStatus }),
-    });
+    return syncEngine.changeStatus(id, readingStatus, offlineRevision(id));
   },
 
   /** Updates optional reading progress without touching notes, metadata or attachments. */
   updateProgress(id: string, input: ProgressInput): Promise<Book> {
-    return request<Book>(`/books/${id}/progress`, {
-      method: 'PATCH',
-      body: JSON.stringify(input),
-    });
+    return syncEngine.updateProgress(id, input, offlineRevision(id));
   },
 
   addStamp(id: string, input: StampInput): Promise<Book['stamps'][number]> {
-    return request<Book['stamps'][number]>(`/books/${id}/stamps`, {
-      method: 'POST',
-      body: JSON.stringify(input),
-    });
+    return syncEngine.addStamp(id, input);
   },
 
   removeStamp(id: string, stampId: string): Promise<void> {
@@ -111,17 +125,32 @@ export const booksApi = {
     });
   },
 
-  history(): Promise<ReadingHistoryResponse> {
-    return request<ReadingHistoryResponse>('/history');
+  async history(): Promise<ReadingHistoryResponse> {
+    try {
+      return await request<ReadingHistoryResponse>('/history');
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 0) {
+        const { offlineDb } = await import('../features/sync/offlineDb');
+        const cached = (await offlineDb.snapshot())?.history;
+        if (cached) return cached;
+      }
+      throw error;
+    }
   },
 
-  stats(): Promise<import('../types/reading').LibraryStats> {
-    return request<import('../types/reading').LibraryStats>('/stats');
+  async stats(): Promise<import('../types/reading').LibraryStats> {
+    try {
+      return await request<import('../types/reading').LibraryStats>('/stats');
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 0 && hasOfflineSnapshot()) {
+        return offlineStats();
+      }
+      throw error;
+    }
   },
 
   remove(id: string, confirmNotebookDeletion = false): Promise<void> {
-    const suffix = confirmNotebookDeletion ? '?confirm_notebook_deletion=true' : '';
-    return request<void>(`/books/${id}${suffix}`, { method: 'DELETE' });
+    return syncEngine.removeBook(id, confirmNotebookDeletion, offlineRevision(id));
   },
 
   uploadCover(file: File): Promise<CoverUploadResponse> {

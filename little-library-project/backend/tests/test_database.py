@@ -23,7 +23,7 @@ def test_migrations_create_the_schema():
     inspector = inspect(engine)
     assert {
         "books", "cover_images", "categories", "tags", "book_tags", "book_stamps",
-        "reading_events", "alembic_version",
+        "reading_events", "sync_mutations", "user_preferences", "alembic_version",
     } <= set(inspector.get_table_names())
 
     columns = {column["name"] for column in inspector.get_columns("books")}
@@ -32,6 +32,7 @@ def test_migrations_create_the_schema():
         "publication_date", "language", "genre", "reading_status", "created_at", "updated_at",
         "source_provider", "source_id", "source_url", "categories", "current_page", "total_pages",
         "reading_percentage", "reading_start_date", "last_reading_date", "completion_date",
+        "revision",
     }
     indexes = {index["name"] for index in inspector.get_indexes("books")}
     assert "ix_books_reading_status" in indexes

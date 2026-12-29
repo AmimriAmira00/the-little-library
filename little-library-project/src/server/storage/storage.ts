@@ -18,6 +18,8 @@ const EXTENSIONS: Record<string, string> = {
 export interface AttachmentStorage {
   /** Store the original bytes and return an opaque key. */
   save(data: Buffer, contentType: string): Promise<string>;
+  /** Store bytes under a specific opaque key (used by backup restore). */
+  saveAt(key: string, data: Buffer): Promise<void>;
   read(key: string): Promise<Buffer>;
   delete(key: string): Promise<void>;
 }
@@ -46,6 +48,12 @@ export class LocalAttachmentStorage implements AttachmentStorage {
     await mkdir(path.dirname(target), { recursive: true });
     await writeFile(target, data);
     return key;
+  }
+
+  async saveAt(key: string, data: Buffer): Promise<void> {
+    const target = this.resolveKey(key);
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, data);
   }
 
   async read(key: string): Promise<Buffer> {

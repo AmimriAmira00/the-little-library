@@ -50,6 +50,16 @@ class NotebookDeletionRequiredError(AppError):
         self.notebook_summary = {"entries": entries, "attachments": attachments}
 
 
+class ConflictError(AppError):
+    """An offline mutation was based on a stale revision of the server record."""
+
+    def __init__(self, detail: str, resource: str, server: dict[str, Any]) -> None:
+        super().__init__(detail, 409)
+        self.code = "sync_conflict"
+        self.resource = resource
+        self.server = server
+
+
 def _field_name(location: tuple[Any, ...]) -> str:
     parts = [str(part) for part in location if part not in ("body", "query", "path")]
     return ".".join(parts) or "body"
@@ -87,6 +97,11 @@ def register_exception_handlers(app: FastAPI) -> None:
         summary = getattr(exc, "notebook_summary", None)
         if summary is not None:
             content["notebook_summary"] = summary
+        code = getattr(exc, "code", None)
+        if code is not None:
+            content["code"] = code
+            content["resource"] = getattr(exc, "resource", None)
+            content["server"] = getattr(exc, "server", None)
         return JSONResponse(status_code=exc.status_code, content=content)
 
     @app.exception_handler(RequestValidationError)

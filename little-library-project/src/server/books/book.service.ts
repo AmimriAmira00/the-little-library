@@ -92,6 +92,7 @@ async function attachRelations(rows: BookRow[]): Promise<Book[]> {
       stamps: stampsByBook.get(row.id) ?? [],
       created_at: row.createdAt.toISOString(),
       updated_at: row.updatedAt.toISOString(),
+      revision: row.revision,
     });
   }
   return result;

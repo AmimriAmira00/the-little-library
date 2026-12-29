@@ -56,6 +56,7 @@ export interface NotebookEntry {
   attachments: NotebookAttachment[];
   created_at: string;
   updated_at: string;
+  revision?: number;
 }
 
 export interface NotebookListResponse {

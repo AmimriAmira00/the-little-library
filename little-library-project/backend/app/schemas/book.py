@@ -267,6 +267,7 @@ class BookRead(BaseModel):
     stamps: list[BookStampRead] = []
     created_at: datetime
     updated_at: datetime
+    revision: int = 1
 
 
 class BookList(BaseModel):

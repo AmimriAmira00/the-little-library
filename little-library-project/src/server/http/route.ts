@@ -30,12 +30,16 @@ export async function handleRoute(handler: () => Promise<Response>): Promise<Res
       const duplicate = 'duplicate' in error ? (error as { duplicate?: unknown }).duplicate : undefined;
       const notebookSummary =
         'notebookSummary' in error ? (error as { notebookSummary?: unknown }).notebookSummary : undefined;
+      const code = 'code' in error ? (error as { code?: unknown }).code : undefined;
+      const resource = 'resource' in error ? (error as { resource?: unknown }).resource : undefined;
+      const server = 'server' in error ? (error as { server?: unknown }).server : undefined;
       return json(
         {
           detail: error.message,
           ...(error.errors ? { errors: error.errors } : {}),
           ...(duplicate ? { duplicate } : {}),
           ...(notebookSummary ? { notebook_summary: notebookSummary } : {}),
+          ...(code ? { code, resource, server } : {}),
         },
         error.status,
       );

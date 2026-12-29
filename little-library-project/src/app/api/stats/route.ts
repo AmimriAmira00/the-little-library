@@ -1,8 +1,9 @@
 import { statsService } from '@/server/books/book.service';
-import { handleRoute, json } from '@/server/http/route';
+import { guardRoute } from '@/server/http/guards';
+import { json  } from '@/server/http/route';
 
 export const dynamic = 'force-dynamic';
 
-export function GET() {
-  return handleRoute(async () => json(await statsService.get()));
+export function GET(request: Request) {
+  return guardRoute(request, async () => json(await statsService.get()));
 }

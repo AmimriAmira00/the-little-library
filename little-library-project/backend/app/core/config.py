@@ -3,7 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -37,11 +37,27 @@ class Settings(BaseSettings):
     google_books_api_key: str = ""
     max_attachment_bytes: int = 10 * 1024 * 1024
     notebook_storage_dir: Path = REPO_ROOT / "data" / "notebook-uploads"
+    # Optional password authentication (recommended when the library is reachable
+    # over a network). Both secrets come from the environment, never the frontend.
+    auth_enabled: bool = False
+    auth_password_hash: str = ""
+    session_secret: str = ""
 
     @field_validator("database_url")
     @classmethod
     def _use_psycopg_driver(cls, value: str) -> str:
         return normalise_database_url(value)
+
+    @model_validator(mode="after")
+    def _require_auth_secrets(self) -> "Settings":
+        if self.auth_enabled and (not self.auth_password_hash.strip() or not self.session_secret.strip()):
+            raise ValueError(
+                "AUTH_ENABLED=true requires AUTH_PASSWORD_HASH (scrypt) and SESSION_SECRET "
+                "in the environment. See docs/V6_COMPLETION.md."
+            )
+        if "*" in self.cors_origin_list:
+            raise ValueError("CORS_ORIGINS must list explicit origins, never '*'.")
+        return self
 
     @property
     def cors_origin_list(self) -> list[str]:

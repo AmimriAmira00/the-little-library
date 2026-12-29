@@ -1,5 +1,6 @@
 import { AppError } from '@/server/http/errors';
-import { handleRoute, json } from '@/server/http/route';
+import { guardRoute } from '@/server/http/guards';
+import { json  } from '@/server/http/route';
 import { notebookService } from '@/server/notebook/notebook.service';
 
 export const dynamic = 'force-dynamic';
@@ -8,7 +9,7 @@ type Context = { params: Promise<{ id: string; entryId: string }> };
 
 /** POST /api/books/:id/notebook/:entryId/attachments (multipart "file") */
 export function POST(request: Request, { params }: Context) {
-  return handleRoute(async () => {
+  return guardRoute(request, async () => {
     let form: FormData;
     try {
       form = await request.formData();

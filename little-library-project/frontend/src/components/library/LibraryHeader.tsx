@@ -1,4 +1,6 @@
 import { SHELVES, type CollectionCounts } from '../../features/books/shelves';
+import type { PwaInstallState } from '../../hooks/usePwaInstall';
+import type { SyncStatus } from '../../features/sync/syncEngine';
 import type { BookSortField, CategoryOption, SortDirection, TagOption } from '../../types/reading';
 import type { ReadingStatus } from '../../types/book';
 import { BellIcon, Crest, PlusIcon } from '../ui/Ornaments';
@@ -24,6 +26,12 @@ export interface LibraryHeaderProps {
   onQueryChange?: (next: LibraryQueryControls) => void;
   categories?: CategoryOption[];
   tags?: TagOption[];
+  sync?: SyncStatus;
+  install?: PwaInstallState;
+  onOpenBackup?: () => void;
+  onOpenConflicts?: () => void;
+  onRetrySync?: () => void;
+  onLogout?: () => void;
 }
 
 const SORT_OPTIONS: Array<[BookSortField, string]> = [
@@ -46,6 +54,12 @@ export function LibraryHeader({
   onQueryChange,
   categories = [],
   tags = [],
+  sync,
+  install,
+  onOpenBackup,
+  onOpenConflicts,
+  onRetrySync,
+  onLogout,
 }: LibraryHeaderProps) {
   const update = (patch: Partial<LibraryQueryControls>) => {
     if (query && onQueryChange) onQueryChange({ ...query, ...patch });
@@ -204,6 +218,48 @@ export function LibraryHeader({
           <button type="button" className="btn btn--ghost btn--small" onClick={onOpenAtmosphere}>
             Atmosphere
           </button>
+        </div>
+      )}
+
+      {(sync || install || onOpenBackup) && (
+        <div className="sync-bar" aria-label="Library status and tools">
+          {sync && (
+            <span className={`sync-badge ${sync.online ? 'sync-badge--online' : 'sync-badge--offline'}`} role="status">
+              {sync.online ? (sync.syncing ? 'Syncing…' : 'Online') : 'Offline'}
+              {sync.pending > 0 ? ` · ${sync.pending} waiting` : ''}
+              {sync.conflicts > 0 ? ` · ${sync.conflicts} conflict${sync.conflicts === 1 ? '' : 's'}` : ''}
+            </span>
+          )}
+          {sync?.error && <span className="sync-bar__error" role="alert">{sync.error}</span>}
+          {sync && sync.conflicts > 0 && onOpenConflicts && (
+            <button type="button" className="btn btn--ghost btn--small" onClick={onOpenConflicts}>
+              Review conflicts
+            </button>
+          )}
+          {sync && onRetrySync && (
+            <button type="button" className="btn btn--ghost btn--small" onClick={onRetrySync}>
+              Sync now
+            </button>
+          )}
+          {install && !install.isInstalled && (
+            install.canPrompt ? (
+              <button type="button" className="btn btn--ghost btn--small" onClick={() => void install.promptInstall()}>
+                Install app
+              </button>
+            ) : install.isIos ? (
+              <span className="sync-bar__hint">Share → Add to Home Screen to install</span>
+            ) : null
+          )}
+          {onOpenBackup && (
+            <button type="button" className="btn btn--ghost btn--small" onClick={onOpenBackup}>
+              Backup &amp; restore
+            </button>
+          )}
+          {onLogout && (
+            <button type="button" className="btn btn--ghost btn--small" onClick={onLogout}>
+              Sign out
+            </button>
+          )}
         </div>
       )}
     </header>

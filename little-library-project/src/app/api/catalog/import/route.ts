@@ -1,13 +1,14 @@
 import { catalogService } from '@/server/catalog/catalog.service';
 import { validateCatalogEdition } from '@/server/catalog/catalogNormalization';
 import { AppError } from '@/server/http/errors';
-import { handleRoute, json, readJsonBody } from '@/server/http/route';
+import { guardRoute } from '@/server/http/guards';
+import { json, readJsonBody  } from '@/server/http/route';
 
 export const dynamic = 'force-dynamic';
 
 /** POST /api/catalog/import with { edition } */
 export function POST(request: Request) {
-  return handleRoute(async () => {
+  return guardRoute(request, async () => {
     const payload = await readJsonBody(request);
     const edition =
       typeof payload === 'object' && payload !== null && 'edition' in payload

@@ -1,11 +1,12 @@
 ﻿import { bookService } from '@/server/books/book.service';
-import { handleRoute, json, readJsonBody } from '@/server/http/route';
+import { guardRoute } from '@/server/http/guards';
+import { json, readJsonBody  } from '@/server/http/route';
 
 export const dynamic = 'force-dynamic';
 
 /** GET /api/books?status=&q=&category=&tag=&sort=&direction= */
 export function GET(request: Request) {
-  return handleRoute(async () => {
+  return guardRoute(request, async () => {
     const params = new URL(request.url).searchParams;
     return json(
       await bookService.list({
@@ -22,5 +23,5 @@ export function GET(request: Request) {
 
 /** POST /api/books */
 export function POST(request: Request) {
-  return handleRoute(async () => json(await bookService.create(await readJsonBody(request)), 201));
+  return guardRoute(request, async () => json(await bookService.create(await readJsonBody(request)), 201));
 }

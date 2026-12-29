@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { AtmosphereControls } from '../components/atmosphere/AtmosphereControls';
+import { BackupDialog } from '../components/backup/BackupDialog';
 import { AddBookForm } from '../components/book/AddBookForm';
 import { BookDetail } from '../components/book/BookDetail';
 import { DeleteConfirmation } from '../components/book/DeleteConfirmation';
 import { BookNotebook } from '../components/notebook/BookNotebook';
 import { LibrarianDesk } from '../components/librarian/LibrarianDesk';
+import { useAuth } from '../components/auth/AuthGate';
+import { ConflictDialog } from '../components/sync/ConflictDialog';
 import { BookcaseFrame } from '../components/library/BookcaseFrame';
 import { Bookshelf } from '../components/library/Bookshelf';
 import { LibraryHeader, type LibraryQueryControls } from '../components/library/LibraryHeader';
@@ -16,6 +19,8 @@ import { LoadingState } from '../components/ui/LoadingState';
 import { useAtmosphere } from '../features/atmosphere/useAtmosphere';
 import { countBooks, shelfTitle } from '../features/books/shelves';
 import { useBooks } from '../hooks/useBooks';
+import { useOfflineSync } from '../hooks/useOfflineSync';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 import { booksApi, type BookQueryParams } from '../services/booksApi';
 import { notebookApi } from '../services/notebookApi';
 import type { Book, BookInput, ReadingStatus } from '../types/book';
@@ -65,6 +70,11 @@ const DEFAULT_QUERY: LibraryQueryControls = {
 
 export function LibraryPage() {
   const atmosphere = useAtmosphere();
+  const sync = useOfflineSync();
+  const install = usePwaInstall();
+  const auth = useAuth();
+  const [isBackupOpen, setIsBackupOpen] = useState(false);
+  const [isConflictsOpen, setIsConflictsOpen] = useState(false);
   const [query, setQuery] = useState<LibraryQueryControls>(DEFAULT_QUERY);
   const apiQuery = useMemo<BookQueryParams>(
     () => ({
@@ -290,6 +300,12 @@ export function LibraryPage() {
             onQueryChange={setQuery}
             categories={categories}
             tags={tags}
+            sync={sync}
+            install={install}
+            onOpenBackup={() => setIsBackupOpen(true)}
+            onOpenConflicts={() => setIsConflictsOpen(true)}
+            onRetrySync={() => void sync.retry().then(() => announce('Synchronized with the library.'))}
+            onLogout={auth.enabled ? () => void auth.logout() : undefined}
           />
         }
       >
@@ -382,6 +398,21 @@ export function LibraryPage() {
             notebookSummary={notebookSummary}
             onConfirm={handleConfirmDelete}
             onCancel={() => setDeleteTarget(null)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isBackupOpen && <BackupDialog key="backup" onClose={() => setIsBackupOpen(false)} />}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isConflictsOpen && (
+          <ConflictDialog
+            key="conflicts"
+            conflicts={sync.conflictItems}
+            onResolve={sync.resolve}
+            onClose={() => setIsConflictsOpen(false)}
           />
         )}
       </AnimatePresence>

@@ -1,12 +1,13 @@
 import { coverService } from '@/server/covers/cover.service';
 import { ValidationError } from '@/server/http/errors';
-import { handleRoute, json } from '@/server/http/route';
+import { guardRoute } from '@/server/http/guards';
+import { json  } from '@/server/http/route';
 
 export const dynamic = 'force-dynamic';
 
 /** POST /api/uploads/covers  (multipart/form-data with a "file" field) */
 export function POST(request: Request) {
-  return handleRoute(async () => {
+  return guardRoute(request, async () => {
     let form: FormData;
     try {
       form = await request.formData();

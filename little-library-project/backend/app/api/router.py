@@ -3,6 +3,8 @@
 from fastapi import APIRouter
 
 from app.api.routes import (
+    auth,
+    backup,
     books,
     catalog,
     categories,
@@ -11,13 +13,19 @@ from app.api.routes import (
     history,
     notebook,
     notebook_uploads,
+    preferences,
     stamps,
     stats,
+    sync,
     tags,
 )
 
 api_router = APIRouter()
+api_router.include_router(auth.router)
+api_router.include_router(backup.router)
 api_router.include_router(health.router)
+api_router.include_router(preferences.router)
+api_router.include_router(sync.router)
 api_router.include_router(books.router)
 api_router.include_router(catalog.router)
 api_router.include_router(covers.router)

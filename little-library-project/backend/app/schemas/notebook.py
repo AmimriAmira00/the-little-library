@@ -37,6 +37,7 @@ class NotebookEntryRead(BaseModel):
     attachments: list[NotebookAttachmentRead] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
+    revision: int = 1
 
 
 class NotebookList(BaseModel):

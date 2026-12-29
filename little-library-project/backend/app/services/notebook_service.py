@@ -44,6 +44,7 @@ class NotebookService:
             attachments=[NotebookAttachmentRead.from_model(item) for item in attachments],
             created_at=entry.created_at,
             updated_at=entry.updated_at,
+            revision=entry.revision,
         )
 
     def list_entries(
@@ -94,8 +95,14 @@ class NotebookService:
 
     def create_entry(self, book_id: uuid.UUID, payload: NotebookEntryWrite) -> NotebookEntryRead:
         self._require_book(book_id)
+        # A client creating an entry offline supplies its UUID so retries are idempotent.
+        if payload.id is not None:
+            existing = self.entries.get_entry(book_id, payload.id)
+            if existing is not None:
+                return self._read_entry(existing, self.entries.list_attachments(book_id, existing.id))
         entry = self.entries.add_entry(
             NotebookEntry(
+                id=payload.id or uuid.uuid4(),
                 book_id=book_id,
                 title=payload.title,
                 content=payload.content,
@@ -121,6 +128,7 @@ class NotebookService:
         entry.language = payload.language
         entry.category = payload.category
         entry.tags = payload.tags
+        entry.revision = (entry.revision or 1) + 1
         self.entries.save_entry(entry)
         result = self._read_entry(entry, self.entries.list_attachments(book_id, entry_id))
         self.books.session.commit()

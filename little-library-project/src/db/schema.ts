@@ -54,6 +54,8 @@ export const books = pgTable(
     completionDate: varchar('completion_date', { length: 10 }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Incremented on every update for optimistic-concurrency conflict detection. */
+    revision: integer('revision').notNull().default(1),
   },
   (table) => [
     check('ck_books_reading_status_valid', sql`${table.readingStatus} in ('unread', 'reading', 'read', 'abandoned')`),
@@ -97,6 +99,7 @@ export const notebookEntries = pgTable(
     tags: jsonb('tags').$type<string[] | null>(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    revision: integer('revision').notNull().default(1),
   },
   (table) => [
     check(
@@ -230,3 +233,18 @@ export const readingEvents = pgTable(
     ),
   ],
 );
+
+/** Idempotency ledger: replayed offline mutations return their original response. */
+export const syncMutations = pgTable('sync_mutations', {
+  clientMutationId: varchar('client_mutation_id', { length: 128 }).primaryKey(),
+  status: integer('status').notNull(),
+  body: jsonb('body').$type<unknown>().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Personal preferences (e.g. atmosphere settings) synchronized across devices. */
+export const userPreferences = pgTable('user_preferences', {
+  key: varchar('key', { length: 100 }).primaryKey(),
+  value: jsonb('value').$type<unknown>().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});

@@ -5,13 +5,29 @@ import '@frontend/styles/index.css';
 
 export const metadata: Metadata = {
   title: 'The Little Library',
-  description: 'A personal library: your books on dark walnut shelves, sorted by what you have read.',
-  icons: { icon: '/favicon.svg' },
+  applicationName: 'The Little Library',
+  description:
+    'A personal library: your books on dark walnut shelves, with notes, reading history and offline access.',
+  manifest: '/manifest.webmanifest',
+  icons: {
+    icon: [
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
+  appleWebApp: {
+    capable: true,
+    title: 'Little Library',
+    statusBarStyle: 'black-translucent',
+  },
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
   themeColor: '#150d07',
 };
 

@@ -74,7 +74,7 @@ def _empty_tables(_database: None) -> None:
         connection.execute(
             text(
                 "TRUNCATE TABLE books, cover_images, notebook_entries, notebook_attachments, "
-                "categories, tags, book_tags, book_stamps, reading_events"
+                "categories, tags, book_tags, book_stamps, reading_events, sync_mutations, user_preferences"
             )
         )
     shutil.rmtree(TEST_STORAGE, ignore_errors=True)

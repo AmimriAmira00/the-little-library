@@ -1,4 +1,5 @@
-import { handleRoute } from '@/server/http/route';
+import { guardRoute } from '@/server/http/guards';
+import { } from '@/server/http/route';
 import { notebookService } from '@/server/notebook/notebook.service';
 
 export const dynamic = 'force-dynamic';
@@ -7,7 +8,7 @@ type Context = { params: Promise<{ attachmentId: string }> };
 
 /** GET /api/uploads/notebook/:attachmentId?download=true — serves the original file. */
 export function GET(request: Request, { params }: Context) {
-  return handleRoute(async () => {
+  return guardRoute(request, async () => {
     const row = await notebookService.getAttachment((await params).attachmentId);
     const data = await notebookService.readAttachment(row);
     const download = new URL(request.url).searchParams.get('download') === 'true';

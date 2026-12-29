@@ -1,11 +1,12 @@
 import { catalogService } from '@/server/catalog/catalog.service';
-import { handleRoute, json } from '@/server/http/route';
+import { guardRoute } from '@/server/http/guards';
+import { json  } from '@/server/http/route';
 
 export const dynamic = 'force-dynamic';
 
 /** GET /api/catalog/search?q=...&provider=all|google_books|open_library&limit=12 */
 export function GET(request: Request) {
-  return handleRoute(async () => {
+  return guardRoute(request, async () => {
     const params = new URL(request.url).searchParams;
     const limit = Number(params.get('limit') ?? '12');
     return json(

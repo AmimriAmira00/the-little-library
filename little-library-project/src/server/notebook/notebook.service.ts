@@ -50,6 +50,7 @@ function toEntry(row: EntryRow, attachments: AttachmentRow[]): NotebookEntry {
     attachments: attachments.filter((item) => item.entryId === row.id).map(toAttachment),
     created_at: row.createdAt.toISOString(),
     updated_at: row.updatedAt.toISOString(),
+    revision: row.revision,
   };
 }
 
@@ -126,7 +127,17 @@ export function createNotebookService(storage: AttachmentStorage = attachmentSto
       await requireBook(bookId);
       const result = parseNotebookEntryPayload(payload);
       if (!result.ok) throw new ValidationError(result.errors);
-      const row = await notebookRepository.insert({ bookId, ...toValues(result.value) });
+      // An offline client supplies its entry UUID so retried creates are idempotent.
+      const suppliedId =
+        typeof payload === 'object' && payload !== null && 'id' in payload
+          ? (payload as { id?: unknown }).id
+          : undefined;
+      const id = typeof suppliedId === 'string' && isUuid(suppliedId) ? suppliedId : undefined;
+      if (id) {
+        const existing = await notebookRepository.findById(bookId, id);
+        if (existing) return toEntry(existing, await notebookRepository.attachmentsForBook(bookId, id));
+      }
+      const row = await notebookRepository.insert({ ...(id ? { id } : {}), bookId, ...toValues(result.value) });
       return toEntry(row, []);
     },
 

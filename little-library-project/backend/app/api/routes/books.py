@@ -10,6 +10,7 @@ from app.api.deps import get_book_service
 from app.schemas.book import BookList, BookQuery, BookRead, BookWrite, ReadingStatusUpdate
 from app.schemas.notebook import NotebookDeletionConfirm
 from app.schemas.reading import ProgressWrite
+from app.core.sync_guard import assert_revision, base_revision
 from app.services.book_service import BookService
 
 router = APIRouter(prefix="/books", tags=["books"])
@@ -51,24 +52,34 @@ def get_book(book_id: uuid.UUID, service: BookService = Depends(get_book_service
     return service.get_book_read(book_id)
 
 
+def _check_book_revision(request: Request, book_id: uuid.UUID, service: BookService) -> None:
+    expected = base_revision(request)
+    if expected is not None:
+        current = service.get_book_read(book_id)
+        assert_revision(request, expected, current.revision, "book", current.model_dump(mode="json"))
+
+
 @router.put("/{book_id}", response_model=BookRead)
 def update_book(
-    book_id: uuid.UUID, payload: BookWrite, service: BookService = Depends(get_book_service)
+    book_id: uuid.UUID, request: Request, payload: BookWrite, service: BookService = Depends(get_book_service)
 ) -> BookRead:
+    _check_book_revision(request, book_id, service)
     return service.update_book(book_id, payload)
 
 
 @router.patch("/{book_id}/status", response_model=BookRead)
 def change_reading_status(
-    book_id: uuid.UUID, payload: ReadingStatusUpdate, service: BookService = Depends(get_book_service)
+    book_id: uuid.UUID, request: Request, payload: ReadingStatusUpdate, service: BookService = Depends(get_book_service)
 ) -> BookRead:
+    _check_book_revision(request, book_id, service)
     return service.change_status(book_id, payload.reading_status)
 
 
 @router.patch("/{book_id}/progress", response_model=BookRead)
 def update_reading_progress(
-    book_id: uuid.UUID, payload: ProgressWrite, service: BookService = Depends(get_book_service)
+    book_id: uuid.UUID, request: Request, payload: ProgressWrite, service: BookService = Depends(get_book_service)
 ) -> BookRead:
+    _check_book_revision(request, book_id, service)
     return service.update_progress(book_id, payload)
 
 

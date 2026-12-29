@@ -34,7 +34,7 @@ export const notebookRepository = {
   async update(bookId: string, entryId: string, values: Partial<EntryValues>): Promise<EntryRow | null> {
     const [row] = await db
       .update(notebookEntries)
-      .set({ ...values, updatedAt: new Date() })
+      .set({ ...values, updatedAt: new Date(), revision: sql`${notebookEntries.revision} + 1` })
       .where(and(eq(notebookEntries.bookId, bookId), eq(notebookEntries.id, entryId)))
       .returning();
     return row ?? null;

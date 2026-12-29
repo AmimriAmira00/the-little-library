@@ -36,3 +36,17 @@ export class NotebookDeletionRequiredError extends AppError {
     this.notebookSummary = { entries, attachments };
   }
 }
+
+/** A sync mutation was based on a stale revision of the server record. */
+export class ConflictError extends AppError {
+  readonly code = 'sync_conflict';
+  readonly resource: string;
+  readonly server: unknown;
+
+  constructor(resource: string, server: unknown) {
+    super('This record changed on another device since you last synchronized. Choose which version to keep.', 409);
+    this.name = 'ConflictError';
+    this.resource = resource;
+    this.server = server;
+  }
+}

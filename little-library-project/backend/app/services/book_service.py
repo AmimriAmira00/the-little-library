@@ -124,6 +124,7 @@ class BookService:
                 stamps=[BookStampRead.model_validate(stamp) for stamp in stamps_by_book.get(book.id, [])],
                 created_at=book.created_at,
                 updated_at=book.updated_at,
+                revision=book.revision,
             )
             for book in books
         ]
@@ -243,6 +244,7 @@ class BookService:
             setattr(book, field, value)
         if payload.reading_status is not None:
             book.reading_status = payload.reading_status.value
+        book.revision = (book.revision or 1) + 1
         book = self.books.save(book)
         if self.tags is not None:
             self.tags.set_for_book(book_id, payload.tags)
@@ -259,6 +261,7 @@ class BookService:
         # Only the status changes: dates and page numbers stay as explicitly
         # recorded by the reader, never inferred from a status change.
         book.reading_status = status.value
+        book.revision = (book.revision or 1) + 1
         self.books.save(book)
         self._record_status_side_effects(book_id, from_status, status, today())
         return self.get_book_read(book_id)
@@ -275,6 +278,7 @@ class BookService:
         book.reading_start_date = payload.reading_start_date
         book.last_reading_date = payload.last_reading_date
         book.completion_date = payload.completion_date
+        book.revision = (book.revision or 1) + 1
         self.books.save(book)
         if self.events is not None:
             self.events.add(

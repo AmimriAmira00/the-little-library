@@ -59,6 +59,8 @@ export interface Book {
   stamps: BookStamp[];
   created_at: string;
   updated_at: string;
+  /** Server-side optimistic-concurrency revision (used for offline sync conflicts). */
+  revision?: number;
 }
 
 /** Everything a client may set on a book. */

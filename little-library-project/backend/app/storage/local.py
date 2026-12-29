@@ -21,6 +21,10 @@ class AttachmentStorage(ABC):
         """Store bytes and return the key used to read or delete them later."""
 
     @abstractmethod
+    def save_at(self, key: str, data: bytes) -> None:
+        """Store bytes under a specific opaque key (used by backup restore)."""
+
+    @abstractmethod
     def read(self, key: str) -> bytes:
         """Return the original bytes for a stored key."""
 
@@ -46,6 +50,11 @@ class LocalAttachmentStorage(AttachmentStorage):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
         return key
+
+    def save_at(self, key: str, data: bytes) -> None:
+        path = self._path(key)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
 
     def read(self, key: str) -> bytes:
         return self._path(key).read_bytes()

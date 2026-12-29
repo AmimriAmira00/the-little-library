@@ -22,6 +22,13 @@ import * as notebookEntryRoute from '@/app/api/books/[id]/notebook/[entryId]/rou
 import * as notebookAttachmentRoute from '@/app/api/books/[id]/notebook/[entryId]/attachments/route';
 import * as notebookAttachmentItemRoute from '@/app/api/books/[id]/notebook/[entryId]/attachments/[attachmentId]/route';
 import * as notebookUploadRoute from '@/app/api/uploads/notebook/[attachmentId]/route';
+import * as backupExportRoute from '@/app/api/backup/export/route';
+import * as backupRestoreRoute from '@/app/api/backup/restore/route';
+import * as syncStateRoute from '@/app/api/sync/state/route';
+import * as preferencesRoute from '@/app/api/preferences/route';
+import * as authSessionRoute from '@/app/api/auth/session/route';
+import * as authLoginRoute from '@/app/api/auth/login/route';
+import * as authLogoutRoute from '@/app/api/auth/logout/route';
 
 const ORIGIN = 'http://library.test';
 
@@ -32,15 +39,22 @@ const notFound = () => Response.json({ detail: 'Not found.' }, { status: 404 });
  * Response objects. Nothing is mocked: the handlers run the real services
  * against the PostgreSQL database named in DATABASE_URL.
  */
-export async function callApi(method: string, path: string, body?: unknown): Promise<Response> {
+export async function callApi(
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<Response> {
   const url = new URL(path, ORIGIN).toString();
   const init: RequestInit = { method };
+  const requestHeaders = { ...headers };
   if (typeof FormData !== 'undefined' && body instanceof FormData) {
     init.body = body;
   } else if (body !== undefined) {
     init.body = typeof body === 'string' ? body : JSON.stringify(body);
-    init.headers = { 'Content-Type': 'application/json' };
+    requestHeaders['Content-Type'] ??= 'application/json';
   }
+  init.headers = requestHeaders;
   const request = new Request(url, init);
 
   const [prefix, resource, ...rest] = new URL(url).pathname.split('/').filter(Boolean);
@@ -48,6 +62,23 @@ export async function callApi(method: string, path: string, body?: unknown): Pro
   const context = (id: string) => ({ params: Promise.resolve({ id }) });
 
   if (resource === 'health' && rest.length === 0 && method === 'GET') return healthRoute.GET();
+  if (resource === 'backup') {
+    if (rest.length === 1 && rest[0] === 'export' && method === 'GET') return backupExportRoute.GET(request);
+    if (rest.length === 1 && rest[0] === 'restore' && method === 'POST') return backupRestoreRoute.POST(request);
+  }
+  if (resource === 'sync' && rest.length === 1 && rest[0] === 'state') {
+    if (method === 'GET') return syncStateRoute.GET(request);
+    if (method === 'PUT') return syncStateRoute.PUT(request);
+  }
+  if (resource === 'preferences' && rest.length === 0) {
+    if (method === 'GET') return preferencesRoute.GET(request);
+    if (method === 'PUT') return preferencesRoute.PUT(request);
+  }
+  if (resource === 'auth' && rest.length === 1) {
+    if (rest[0] === 'session' && method === 'GET') return authSessionRoute.GET(request);
+    if (rest[0] === 'login' && method === 'POST') return authLoginRoute.POST(request);
+    if (rest[0] === 'logout' && method === 'POST') return authLogoutRoute.POST(request);
+  }
 
   if (resource === 'catalog') {
     if (rest.length === 1 && rest[0] === 'search' && method === 'GET') return catalogSearchRoute.GET(request);
@@ -105,7 +136,7 @@ export async function callApi(method: string, path: string, body?: unknown): Pro
 
   if (resource === 'categories') {
     if (rest.length === 0) {
-      if (method === 'GET') return categoriesRoute.GET();
+      if (method === 'GET') return categoriesRoute.GET(request);
       if (method === 'POST') return categoriesRoute.POST(request);
     }
     if (rest.length === 1) {
@@ -116,7 +147,7 @@ export async function callApi(method: string, path: string, body?: unknown): Pro
 
   if (resource === 'tags') {
     if (rest.length === 0) {
-      if (method === 'GET') return tagsRoute.GET();
+      if (method === 'GET') return tagsRoute.GET(request);
       if (method === 'POST') return tagsRoute.POST(request);
     }
     if (rest.length === 1) {
@@ -125,8 +156,8 @@ export async function callApi(method: string, path: string, body?: unknown): Pro
     }
   }
 
-  if (resource === 'history' && rest.length === 0 && method === 'GET') return historyRoute.GET();
-  if (resource === 'stats' && rest.length === 0 && method === 'GET') return statsRoute.GET();
+  if (resource === 'history' && rest.length === 0 && method === 'GET') return historyRoute.GET(request);
+  if (resource === 'stats' && rest.length === 0 && method === 'GET') return statsRoute.GET(request);
 
   if (resource === 'uploads') {
     if (rest[0] === 'covers') {

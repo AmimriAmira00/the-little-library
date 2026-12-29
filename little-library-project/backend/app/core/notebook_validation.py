@@ -30,6 +30,7 @@ ALLOWED_PROTOCOLS = ["http", "https", "mailto"]
 class NotebookEntryWrite(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
+    id: uuid.UUID | None = None
     title: str
     content: str | None = None
     entry_type: str = "note"

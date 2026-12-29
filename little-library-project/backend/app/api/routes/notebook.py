@@ -2,9 +2,10 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, File, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Query, Request, UploadFile, status
 
 from app.api.deps import get_notebook_service
+from app.core.sync_guard import assert_revision, base_revision
 from app.core.notebook_validation import ENTRY_TYPES, NotebookEntryWrite
 from app.schemas.notebook import (
     NotebookAttachmentRead,
@@ -58,13 +59,22 @@ def get_entry(
     return service.get_entry(book_id, entry_id)
 
 
+def _check_entry_revision(request: Request, book_id: uuid.UUID, entry_id: uuid.UUID, service: NotebookService) -> None:
+    expected = base_revision(request)
+    if expected is not None:
+        current = service.get_entry(book_id, entry_id)
+        assert_revision(request, expected, current.revision, "notebook_entry", current.model_dump(mode="json"))
+
+
 @router.put("/{entry_id}", response_model=NotebookEntryRead)
 def update_entry(
     book_id: uuid.UUID,
     entry_id: uuid.UUID,
+    request: Request,
     payload: NotebookEntryWrite,
     service: NotebookService = Depends(get_notebook_service),
 ) -> NotebookEntryRead:
+    _check_entry_revision(request, book_id, entry_id, service)
     return service.update_entry(book_id, entry_id, payload)
 
 
@@ -72,8 +82,10 @@ def update_entry(
 def delete_entry(
     book_id: uuid.UUID,
     entry_id: uuid.UUID,
+    request: Request,
     service: NotebookService = Depends(get_notebook_service),
 ) -> None:
+    _check_entry_revision(request, book_id, entry_id, service)
     service.delete_entry(book_id, entry_id)
 
 
@@ -84,7 +96,10 @@ async def upload_attachment(
     file: UploadFile = File(...),
     service: NotebookService = Depends(get_notebook_service),
 ) -> NotebookAttachmentRead:
-    data = await file.read()
+    from app.core.config import get_settings
+
+    limit = get_settings().max_attachment_bytes
+    data = await file.read(limit + 1)
     return service.add_attachment(book_id, entry_id, file.filename or "attachment.txt", data)
 
 

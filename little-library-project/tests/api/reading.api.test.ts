@@ -236,13 +236,17 @@ describe('categories and tags', () => {
 
 describe('search, filtering and sorting', () => {
   it('searches title, author, ISBN, genre, category and tags, and sorts deterministically', async () => {
+    const uniqueIsbn = `978${String(Date.now()).slice(-10)}`;
+    const uniqueGenre = `Gothic-${marker}`;
+    const uniqueCategory = `Fiction-${marker}`;
+    const uniqueTag = `To-study-${marker}`;
     const bookA = await postBook({
       title: `${marker} Alpha`,
       author: 'Zoe Writer',
-      isbn: '9780141439846',
-      genre: 'Gothic',
-      categories: ['Fiction'],
-      tags: ['To study'],
+      isbn: uniqueIsbn,
+      genre: uniqueGenre,
+      categories: [uniqueCategory],
+      tags: [uniqueTag],
       publication_date: '1897',
     });
     const bookB = await postBook({
@@ -254,7 +258,7 @@ describe('search, filtering and sorting', () => {
       publication_date: '2001',
     });
 
-    for (const needle of [bookA.title, 'Zoe Writer', '9780141439846', 'Gothic', 'Fiction', 'To study']) {
+    for (const needle of [bookA.title, 'Zoe Writer', uniqueIsbn, uniqueGenre, uniqueCategory, uniqueTag]) {
       const result = await listBooks(`q=${encodeURIComponent(needle)}`);
       expect(result.items.map((item) => item.id), needle).toEqual([bookA.id]);
     }

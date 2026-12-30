@@ -28,6 +28,8 @@ export interface BookDetailProps {
   onRemoveStamp?: (book: Book, stampId: string) => Promise<void>;
   onPlayAccent?: (sound: 'pageTurn' | 'footsteps' | 'bookPlace') => void;
   notebookSummary?: { entries: number; attachments: number } | null;
+  isFavourite?: boolean;
+  onToggleFavourite?: (book: Book, isFavourite: boolean) => Promise<void>;
 }
 
 /** Position of the book relative to its resting place in the detail view. */
@@ -73,6 +75,8 @@ export function BookDetail({
   onRemoveStamp,
   onPlayAccent,
   notebookSummary,
+  isFavourite = false,
+  onToggleFavourite,
 }: BookDetailProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
@@ -288,6 +292,18 @@ export function BookDetail({
               book={book}
               onSave={(progress) => onUpdateProgress(book, progress)}
             />
+          )}
+          {onToggleFavourite && (
+            <div className="catalogue-card__actions">
+              <button
+                type="button"
+                className={`btn btn--small ${isFavourite ? 'btn--brass' : 'btn--ghost'}`}
+                aria-pressed={isFavourite}
+                onClick={() => void onToggleFavourite(book, isFavourite)}
+              >
+                {isFavourite ? '★ Favourite' : '☆ Mark as favourite'}
+              </button>
+            </div>
           )}
           {onAddStamp && onRemoveStamp && (
             <BookStamps

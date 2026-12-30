@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   cancelText,
   confirmAddText,
@@ -12,15 +12,22 @@ import {
   type LibrarianMood,
 } from '../features/librarian/conversation';
 import { parseIntent } from '../features/librarian/intents';
+import { describeOutcome, executeToolProposal, type ToolOutcome, type ToolServices } from '../features/librarian/toolExecutor';
+import { intentToProposal } from '../features/librarian/toolProposals';
+import { assistantApi } from '../services/assistantApi';
 import { ApiError, describeError } from '../services/httpClient';
 import { librarianOperations } from '../services/librarianApi';
+import { searchApi } from '../services/searchApi';
+import type { AiInterpretResponse, PersonalPreferences } from '../types/ai';
 import type { Book } from '../types/book';
 import type { CatalogEdition, DuplicateBookErrorBody } from '../types/catalog';
 
 const HELP_TEXT =
   'I can find books in the Google Books and Open Library catalogues, show you an edition before shelving it, ' +
-  'point out a book you already own, or remove a book with your confirmation. Try “Find The Picture of Dorian Gray”, ' +
-  '“I want to add a book”, “Show me a book I already have” or “I want to delete a book”. You may say “Cancel” at any time.';
+  'point out a book you already own, remove a book with your confirmation, show what you are currently reading, ' +
+  'search your notes, quotes and code snippets, suggest related reading from your collection, or help organise your shelves. ' +
+  'Try “Find The Picture of Dorian Gray”, “What am I currently reading?”, “Find notes about memory”, ' +
+  '“Recommend something for me” or “I want to delete a book”. You may say “Cancel” at any time.';
 
 export interface UseLibrarianOptions {
   books: Book[];
@@ -28,6 +35,7 @@ export interface UseLibrarianOptions {
   onDeleteBook: (id: string) => Promise<void>;
   onOpenBook: (book: Book) => void;
   onBookShelved?: (book: Book) => void;
+  personalization?: PersonalPreferences | null;
 }
 
 export interface UseLibrarianResult {
@@ -53,10 +61,10 @@ export function useLibrarian({
   onDeleteBook,
   onOpenBook,
   onBookShelved,
+  personalization,
 }: UseLibrarianOptions): UseLibrarianResult {
-  const [messages, setMessages] = useState<ChatMessage[]>(() => [
-    makeMessage('librarian', greetingText(books.length)),
-  ]);
+  const greeting = personalization?.librarian_greeting?.trim() || greetingText(books.length);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [makeMessage('librarian', greeting)]);
   const [phase, setPhase] = useState<ConversationPhase>('idle');
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -92,10 +100,23 @@ export function useLibrarian({
     setMessages((current) => [...current, makeMessage('librarian', text, extra)]);
   }, []);
 
+  const toolServices = useMemo<ToolServices>(
+    () => ({
+      listBooks: () => librarianOperations.listBooks(),
+      searchCatalogues: (query) => librarianOperations.searchCatalogues(query),
+      findLocalBooks: (query) => librarianOperations.findLocalBooks(query),
+      unifiedSearch: async (query) => (await searchApi(query)).results,
+      recommendations: async (bookId) => (await assistantApi.recommendations(bookId)).items,
+      suggestCategories: async (query) => (await assistantApi.suggestCategories(query)).items,
+      organize: async () => (await assistantApi.organize()).suggestions,
+    }),
+    [],
+  );
+
   // Greet once when the desk opens; ignore later collection updates.
   useEffect(() => {
     generation.current += 1;
-    setMessages([makeMessage('librarian', greetingText(books.length))]);
+    setMessages([makeMessage('librarian', greeting)]);
     setConversationPhase('idle');
     setIsBusy(false);
     setError(null);
@@ -104,6 +125,15 @@ export function useLibrarian({
     pulseMood('greeting', 1800);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Personal greeting arrives asynchronously from preferences; show it if the desk is still untouched.
+  useEffect(() => {
+    setMessages((current) =>
+      current.length === 1 && current[0].role === 'librarian'
+        ? [makeMessage('librarian', greeting)]
+        : current,
+    );
+  }, [greeting]);
 
   const cancel = useCallback(() => {
     generation.current += 1;
@@ -252,6 +282,132 @@ export function useLibrarian({
       }
     },
     [say, setConversationPhase, showError],
+  );
+
+  /** Renders a read-only tool outcome as safe conversation messages. Never mutates data. */
+  const handleOutcome = useCallback(
+    (outcome: ToolOutcome, interpretation?: AiInterpretResponse | null) => {
+      const source = interpretation?.source ?? 'builtin';
+      const aiReply = interpretation?.source === 'ai' ? interpretation.reply.trim() : '';
+      const line = aiReply ? `${aiReply} ${describeOutcome(outcome)}` : describeOutcome(outcome);
+
+      switch (outcome.kind) {
+        case 'editions': {
+          if (outcome.response.editions.length === 0) {
+            setConversationPhase('idle');
+            say(line, { kind: 'error', retryQuery: outcome.query, source });
+            return;
+          }
+          setConversationPhase('editions');
+          say(line, {
+            kind: 'editions',
+            editions: outcome.response.editions,
+            source,
+            ...(outcome.response.warnings.length ? {} : {}),
+          });
+          if (outcome.localMatches.length > 0) {
+            say(`You also already own ${outcome.localMatches.length} related ${outcome.localMatches.length === 1 ? 'book' : 'books'}:`, {
+              kind: 'local_books',
+              books: outcome.localMatches,
+              action: 'open',
+            });
+          }
+          return;
+        }
+        case 'local_books': {
+          if (outcome.action === 'delete') {
+            if (outcome.books.length === 0) {
+              setConversationPhase('idle');
+              say(line, { kind: 'error', retryQuery: outcome.query || undefined, source });
+              return;
+            }
+            if (outcome.books.length === 1) {
+              setPendingDelete(outcome.books[0]);
+              pendingDeleteRef.current = outcome.books[0];
+              setConversationPhase('confirm_delete');
+              say(confirmDeleteText(outcome.books[0]), {
+                kind: 'confirm_delete',
+                book: outcome.books[0],
+                source,
+              });
+              return;
+            }
+            setConversationPhase('choosing_delete_match');
+            say(
+              `${line} ${outcome.books.length} books match “${outcome.query}”. Which one did you mean?`,
+              { kind: 'local_books', books: outcome.books, action: 'delete', source },
+            );
+            return;
+          }
+          setConversationPhase('idle');
+          if (outcome.books.length === 0) {
+            say(line, { kind: 'error', retryQuery: outcome.query || undefined, source });
+            return;
+          }
+          say(line, { kind: 'local_books', books: outcome.books, action: 'open', source });
+          return;
+        }
+        case 'currently_reading':
+          setConversationPhase('idle');
+          say(line, {
+            kind: outcome.books.length ? 'local_books' : 'text',
+            books: outcome.books,
+            action: 'open',
+            source,
+          });
+          return;
+        case 'notes':
+          setConversationPhase('idle');
+          say(line, { kind: outcome.results.length ? 'search_results' : 'text', searchResults: outcome.results, source });
+          return;
+        case 'recommendations':
+          setConversationPhase('idle');
+          say(line, {
+            kind: outcome.items.length ? 'recommendations' : 'text',
+            recommendations: outcome.items,
+            recommendationLabel: 'Suggestion based on your collection — not a catalogue record.',
+            source,
+          });
+          return;
+        case 'categories':
+          setConversationPhase('idle');
+          say(line, { kind: outcome.items.length ? 'categories' : 'text', categoryItems: outcome.items, source });
+          return;
+        case 'organize':
+          setConversationPhase('idle');
+          say(line, {
+            kind: outcome.suggestions.length ? 'organize' : 'text',
+            organizeSuggestions: outcome.suggestions,
+            source,
+          });
+          return;
+        case 'message':
+          setConversationPhase('idle');
+          say(line, { kind: 'text', source });
+          return;
+      }
+    },
+    [say, setConversationPhase],
+  );
+
+  const runTool = useCallback(
+    async (proposal: ReturnType<typeof intentToProposal>, interpretation?: AiInterpretResponse | null) => {
+      const ticket = ++generation.current;
+      setIsBusy(true);
+      setError(null);
+      setConversationPhase('searching');
+      try {
+        const outcome = await executeToolProposal(proposal, toolServices);
+        if (ticket !== generation.current) return;
+        setIsBusy(false);
+        handleOutcome(outcome, interpretation);
+      } catch (reason) {
+        if (ticket !== generation.current) return;
+        setIsBusy(false);
+        showError(describeError(reason));
+      }
+    },
+    [handleOutcome, setConversationPhase, showError, toolServices],
   );
 
   const confirmAdd = useCallback(async () => {
@@ -416,18 +572,47 @@ export function useLibrarian({
         else say('Please choose which book you would like to remove.');
         return;
       }
+      const isV7Intent = ['currently_reading', 'notes', 'recommend', 'related', 'organize', 'categories'].includes(
+        intent.kind,
+      );
       if (currentPhase === 'confirm_add' || currentPhase === 'editions') {
         // Allow a new search or a fresh request while editions are on screen.
-        if (intent.kind !== 'search' && intent.kind !== 'add' && intent.kind !== 'show_local' && intent.kind !== 'delete') {
+        if (
+          intent.kind !== 'search' &&
+          intent.kind !== 'add' &&
+          intent.kind !== 'show_local' &&
+          intent.kind !== 'delete' &&
+          !isV7Intent
+        ) {
           say('Please choose an edition above, or say “Cancel” to start over.');
           return;
         }
       }
 
+      // Optional AI interpretation sits above the deterministic rules; it can only
+      // propose whitelisted read-only tools and never performs data access itself.
+      if (personalization?.ai_enabled && !['greet', 'help', 'add', 'confirm'].includes(intent.kind)) {
+        let interpretation: AiInterpretResponse | null = null;
+        try {
+          interpretation = await assistantApi.interpret(trimmed);
+        } catch {
+          interpretation = null;
+        }
+        if (interpretation?.tool) {
+          await runTool(interpretation.tool, interpretation);
+          return;
+        }
+      }
+
+      if (isV7Intent) {
+        await runTool(intentToProposal(intent, trimmed));
+        return;
+      }
+
       switch (intent.kind) {
         case 'greet':
           setConversationPhase('idle');
-          say(greetingText(books.length));
+          say(greeting);
           return;
         case 'help':
           setConversationPhase('idle');
@@ -455,7 +640,7 @@ export function useLibrarian({
           say('Please choose one of the options above, or tell me what you would like to do.');
           return;
         default:
-          say('I am afraid I did not quite follow. I can find a book, show one you already have, or remove one with your confirmation.');
+          say('I am afraid I did not quite follow. I can find a book, show one you already have, search your notes, or remove one with your confirmation.');
       }
     },
     [
@@ -463,10 +648,13 @@ export function useLibrarian({
       cancel,
       confirmAdd,
       confirmDelete,
+      greeting,
       isBusy,
+      personalization?.ai_enabled,
       runDeleteLookup,
       runSearch,
       runShowLocal,
+      runTool,
       say,
       setConversationPhase,
     ],

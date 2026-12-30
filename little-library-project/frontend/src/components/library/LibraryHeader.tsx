@@ -22,6 +22,11 @@ export interface LibraryHeaderProps {
   onTalkToLibrarian: () => void;
   onOpenAtmosphere: () => void;
   onOpenLedger: () => void;
+  onOpenUnifiedSearch?: () => void;
+  onOpenPersonalize?: () => void;
+  favouritesOnly?: boolean;
+  onToggleFavourites?: () => void;
+  favouriteCount?: number;
   query?: LibraryQueryControls;
   onQueryChange?: (next: LibraryQueryControls) => void;
   categories?: CategoryOption[];
@@ -50,6 +55,11 @@ export function LibraryHeader({
   onTalkToLibrarian,
   onOpenAtmosphere,
   onOpenLedger,
+  onOpenUnifiedSearch,
+  onOpenPersonalize,
+  favouritesOnly = false,
+  onToggleFavourites,
+  favouriteCount = 0,
   query,
   onQueryChange,
   categories = [],
@@ -212,12 +222,32 @@ export function LibraryHeader({
           >
             {query.direction === 'asc' ? '↑' : '↓'}
           </button>
+          {onToggleFavourites && (
+            <button
+              type="button"
+              className={`btn btn--small ${favouritesOnly ? 'btn--brass' : 'btn--ghost'}`}
+              aria-pressed={favouritesOnly}
+              onClick={onToggleFavourites}
+            >
+              ★ Favourites{favouriteCount > 0 ? ` (${favouriteCount})` : ''}
+            </button>
+          )}
+          {onOpenUnifiedSearch && (
+            <button type="button" className="btn btn--ghost btn--small" onClick={onOpenUnifiedSearch}>
+              Search everything
+            </button>
+          )}
           <button type="button" className="btn btn--ghost btn--small" onClick={onOpenLedger}>
             Ledger &amp; stats
           </button>
           <button type="button" className="btn btn--ghost btn--small" onClick={onOpenAtmosphere}>
             Atmosphere
           </button>
+          {onOpenPersonalize && (
+            <button type="button" className="btn btn--ghost btn--small" onClick={onOpenPersonalize}>
+              Personalize
+            </button>
+          )}
         </div>
       )}
 

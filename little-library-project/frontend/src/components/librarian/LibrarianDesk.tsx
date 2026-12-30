@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import {
+  ASSISTANT_ACTIONS,
   formatEditionFacts,
   providerLabel,
   QUICK_ACTIONS,
@@ -7,8 +8,11 @@ import {
 } from '../../features/librarian/conversation';
 import { useLibrarian } from '../../hooks/useLibrarian';
 import { resolveAssetUrl } from '../../services/config';
+import type { PersonalPreferences, RecommendationItem } from '../../types/ai';
 import type { Book } from '../../types/book';
 import type { CatalogEdition } from '../../types/catalog';
+import type { UnifiedSearchResult } from '../../types/search';
+import { AiProviderSettings } from '../personalization/AiProviderSettings';
 import { Modal } from '../ui/Modal';
 import { LibrarianSprite } from './LibrarianSprite';
 
@@ -19,6 +23,9 @@ export interface LibrarianDeskProps {
   onDeleteBook: (id: string) => Promise<void>;
   onOpenBook: (book: Book) => void;
   onBookShelved?: (book: Book) => void;
+  personalization?: PersonalPreferences | null;
+  onPersonalizationChanged?: (preferences: PersonalPreferences) => void;
+  onOpenSearchResult?: (result: UnifiedSearchResult) => void;
   /** Lets the shelf animation start from the desk's position. */
   deskRef?: RefObject<HTMLDivElement | null>;
 }
@@ -151,6 +158,7 @@ function MessageBody({
   onOpenExistingByEdition,
   onChooseDeleteBook,
   onSubmit,
+  onOpenSearchResult,
   disabled,
 }: {
   message: ChatMessage;
@@ -162,6 +170,7 @@ function MessageBody({
   onOpenExistingByEdition: (edition: CatalogEdition) => void;
   onChooseDeleteBook: (book: Book) => void;
   onSubmit: (text: string) => void;
+  onOpenSearchResult?: (result: UnifiedSearchResult) => void;
   disabled: boolean;
 }) {
   if (message.kind === 'editions' && message.editions) {
@@ -249,6 +258,66 @@ function MessageBody({
       </div>
     );
   }
+  if (message.kind === 'search_results' && message.searchResults) {
+    return (
+      <ul className="librarian-results">
+        {message.searchResults.map((result) => (
+          <li key={result.id} className="librarian-result">
+            <p className="librarian-result__kind">{result.kind}</p>
+            <p className="librarian-card__title">{result.title}</p>
+            <p className="librarian-result__meta">In {result.book_title} by {result.book_author}</p>
+            {result.snippet && <p className="librarian-card__description">{result.snippet}</p>}
+            {onOpenSearchResult && (
+              <button
+                type="button"
+                className="btn btn--ink btn--small"
+                disabled={disabled}
+                onClick={() => onOpenSearchResult(result)}
+              >
+                Open in notebook
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  if (message.kind === 'recommendations' && message.recommendations) {
+    return (
+      <div className="librarian-suggestions">
+        <p className="librarian-suggestions__label">{message.recommendationLabel}</p>
+        <ul className="librarian-results">
+          {message.recommendations.map((item: RecommendationItem) => (
+            <li key={item.book_id} className="librarian-result">
+              <p className="librarian-card__title">{item.book_title}</p>
+              <p className="librarian-card__author">by {item.book_author}</p>
+              <p className="librarian-result__meta">{item.reason}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+  if (message.kind === 'categories' && message.categoryItems) {
+    return (
+      <div className="librarian-suggestions">
+        <p className="librarian-suggestions__label">Suggestions from your collection — not new catalogue records</p>
+        <p className="librarian-result__meta">{message.categoryItems.join(', ')}</p>
+      </div>
+    );
+  }
+  if (message.kind === 'organize' && message.organizeSuggestions) {
+    return (
+      <ul className="librarian-results">
+        {message.organizeSuggestions.map((suggestion, index) => (
+          <li key={`${suggestion.kind}-${index}`} className="librarian-result">
+            <p className="librarian-result__kind">{suggestion.kind}</p>
+            <p className="librarian-card__description">{suggestion.text}</p>
+          </li>
+        ))}
+      </ul>
+    );
+  }
   if (message.kind === 'error') {
     return (
       <div className="librarian-prompt__actions">
@@ -285,6 +354,9 @@ export function LibrarianDesk({
   onDeleteBook,
   onOpenBook,
   onBookShelved,
+  personalization,
+  onPersonalizationChanged,
+  onOpenSearchResult,
   deskRef,
 }: LibrarianDeskProps) {
   const [input, setInput] = useState('');
@@ -295,6 +367,7 @@ export function LibrarianDesk({
     onDeleteBook,
     onOpenBook,
     onBookShelved,
+    personalization,
   });
 
   useEffect(() => {
@@ -372,6 +445,7 @@ export function LibrarianDesk({
                 className={`librarian-message librarian-message--${message.role} librarian-message--${message.kind}`}
               >
                 <p className="librarian-message__text">{message.text}</p>
+                {message.source === 'ai' && <p className="librarian-message__source">AI-assisted interpretation</p>}
                 <MessageBody
                   message={message}
                   onSelectEdition={librarian.selectEdition}
@@ -385,6 +459,7 @@ export function LibrarianDesk({
                   onOpenExistingByEdition={(edition) => void librarian.openExistingByEdition(edition)}
                   onChooseDeleteBook={librarian.selectDeleteBook}
                   onSubmit={(text) => void librarian.submit(text)}
+                  onOpenSearchResult={onOpenSearchResult}
                   disabled={librarian.isBusy}
                 />
               </div>
@@ -402,7 +477,7 @@ export function LibrarianDesk({
             )}
           </div>
 
-          <div className="librarian-desk__quick">
+          <div className="librarian-desk__quick" aria-label="Common requests">
             {QUICK_ACTIONS.map((action) => (
               <button
                 key={action}
@@ -415,6 +490,31 @@ export function LibrarianDesk({
               </button>
             ))}
           </div>
+          <div className="librarian-desk__quick librarian-desk__quick--assistant" aria-label="Reading assistance">
+            {ASSISTANT_ACTIONS.map((action) => (
+              <button
+                key={action}
+                type="button"
+                className="librarian-desk__chip"
+                disabled={librarian.isBusy}
+                onClick={() => handleQuickAction(action)}
+              >
+                {action}
+              </button>
+            ))}
+          </div>
+
+          {onPersonalizationChanged && (
+            <details className="librarian-desk__settings">
+              <summary>Assistant provider &amp; greeting</summary>
+              <AiProviderSettings preferences={personalization ?? null} onChanged={onPersonalizationChanged} compact />
+              {personalization && (
+                <p className="ai-settings__note">
+                  Custom greeting: {personalization.librarian_greeting || 'not set (edit in Personalize)'}
+                </p>
+              )}
+            </details>
+          )}
 
           <form className="librarian-desk__form" onSubmit={handleSubmit}>
             <label className="visually-hidden" htmlFor="librarian-input">

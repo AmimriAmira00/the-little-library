@@ -7,6 +7,8 @@ import { BookDetail } from '../components/book/BookDetail';
 import { DeleteConfirmation } from '../components/book/DeleteConfirmation';
 import { BookNotebook } from '../components/notebook/BookNotebook';
 import { LibrarianDesk } from '../components/librarian/LibrarianDesk';
+import { PersonalizationDialog } from '../components/personalization/PersonalizationDialog';
+import { UnifiedSearchPanel } from '../components/search/UnifiedSearchPanel';
 import { useAuth } from '../components/auth/AuthGate';
 import { ConflictDialog } from '../components/sync/ConflictDialog';
 import { BookcaseFrame } from '../components/library/BookcaseFrame';
@@ -20,11 +22,14 @@ import { useAtmosphere } from '../features/atmosphere/useAtmosphere';
 import { countBooks, shelfTitle } from '../features/books/shelves';
 import { useBooks } from '../hooks/useBooks';
 import { useOfflineSync } from '../hooks/useOfflineSync';
+import { usePersonalization } from '../hooks/usePersonalization';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { booksApi, type BookQueryParams } from '../services/booksApi';
 import { notebookApi } from '../services/notebookApi';
+import type { AtmosphereSettings } from '../features/atmosphere/types';
 import type { Book, BookInput, ReadingStatus } from '../types/book';
 import type { NotebookSummary } from '../types/notebook';
+import type { UnifiedSearchResult } from '../types/search';
 import type { ProgressInput, StampInput } from '../types/reading';
 
 type FormState = { mode: 'add' } | { mode: 'edit'; book: Book };
@@ -73,6 +78,7 @@ export function LibraryPage() {
   const sync = useOfflineSync();
   const install = usePwaInstall();
   const auth = useAuth();
+  const personalization = usePersonalization();
   const [isBackupOpen, setIsBackupOpen] = useState(false);
   const [isConflictsOpen, setIsConflictsOpen] = useState(false);
   const [query, setQuery] = useState<LibraryQueryControls>(DEFAULT_QUERY);
@@ -113,6 +119,9 @@ export function LibraryPage() {
   const [isLibrarianOpen, setIsLibrarianOpen] = useState(false);
   const [isLedgerOpen, setIsLedgerOpen] = useState(false);
   const [isAtmosphereOpen, setIsAtmosphereOpen] = useState(false);
+  const [isUnifiedSearchOpen, setIsUnifiedSearchOpen] = useState(false);
+  const [isPersonalizationOpen, setIsPersonalizationOpen] = useState(false);
+  const [favouritesOnly, setFavouritesOnly] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [flight, setFlight] = useState<ShelfFlight | null>(null);
@@ -120,6 +129,11 @@ export function LibraryPage() {
 
   const counts = useMemo(() => (phase === 'ready' ? countBooks(books) : null), [books, phase]);
   const selectedBook = selection ? (books.find((book) => book.id === selection.id) ?? null) : null;
+  const favouriteIds = useMemo(() => new Set(personalization.preferences?.favourite_book_ids ?? []), [personalization.preferences]);
+  const visibleBooks = useMemo(
+    () => (favouritesOnly ? books.filter((book) => favouriteIds.has(book.id)) : books),
+    [books, favouritesOnly, favouriteIds],
+  );
 
   const announce = useCallback((text: string) => setNotice({ id: Date.now(), text }), []);
 
@@ -230,6 +244,38 @@ export function LibraryPage() {
     [refreshBook],
   );
 
+  const handleToggleFavourite = useCallback(
+    async (book: Book, isFavourite: boolean) => {
+      if (isFavourite) {
+        const stamp = book.stamps.find((item) => item.stamp_type === 'favourite');
+        if (stamp) await handleRemoveStamp(book, stamp.id);
+      } else {
+        await handleAddStamp(book, { stamp_type: 'favourite', style: 'wax', label: 'Favourite' });
+      }
+      await personalization.reload();
+    },
+    [handleAddStamp, handleRemoveStamp, personalization],
+  );
+
+  const handleApplySavedAtmosphere = useCallback(
+    (settings: AtmosphereSettings) => {
+      atmosphere.setAtmosphere(settings.atmosphere);
+      atmosphere.setIntensity(settings.intensity);
+      atmosphere.setSoundEnabled(settings.soundEnabled);
+      atmosphere.setVolume(settings.volume);
+    },
+    [atmosphere],
+  );
+
+  const handleOpenSearchResult = useCallback(async (result: UnifiedSearchResult) => {
+    setIsUnifiedSearchOpen(false);
+    setIsLibrarianOpen(false);
+    const book = books.find((item) => item.id === result.book_id) ?? (await booksApi.get(result.book_id));
+    const spine = document.querySelector<HTMLElement>(`[data-book-id="${book.id}"]`);
+    setSelection({ id: book.id, origin: spine?.getBoundingClientRect() ?? null });
+    if (result.entry_id) setNotebookBook(book);
+  }, [books]);
+
   // Animate a librarian-imported volume from her desk onto its new shelf.
   useEffect(() => {
     if (!flight || flight.to) return undefined;
@@ -296,6 +342,11 @@ export function LibraryPage() {
             onTalkToLibrarian={() => setIsLibrarianOpen(true)}
             onOpenAtmosphere={() => setIsAtmosphereOpen(true)}
             onOpenLedger={() => setIsLedgerOpen(true)}
+            onOpenUnifiedSearch={() => setIsUnifiedSearchOpen(true)}
+            onOpenPersonalize={() => setIsPersonalizationOpen(true)}
+            favouritesOnly={favouritesOnly}
+            onToggleFavourites={() => setFavouritesOnly((current) => !current)}
+            favouriteCount={favouriteIds.size}
             query={query}
             onQueryChange={setQuery}
             categories={categories}
@@ -320,13 +371,22 @@ export function LibraryPage() {
           </BookcaseFrame>
         )}
         {phase === 'ready' && (
-          <Bookshelf
-            books={books}
-            selectedId={selection?.id ?? null}
-            highlightedId={highlightedId}
-            onSelectBook={handleSelectBook}
-            notice={emptyLibraryNotice}
-          />
+          <>
+            <Bookshelf
+              books={visibleBooks}
+              selectedId={selection?.id ?? null}
+              highlightedId={highlightedId}
+              onSelectBook={handleSelectBook}
+              shelfOrder={personalization.preferences?.shelf_order}
+              notice={favouritesOnly && visibleBooks.length === 0 ? undefined : emptyLibraryNotice}
+            />
+            {favouritesOnly && visibleBooks.length === 0 && (
+              <div className="bookcase-notice">
+                <p className="bookcase-notice__title">No favourites marked yet</p>
+                <p className="bookcase-notice__body">Open a book and place a Favourite stamp, or use Personalize.</p>
+              </div>
+            )}
+          </>
         )}
       </LibraryLayout>
 
@@ -345,6 +405,8 @@ export function LibraryPage() {
           onRemoveStamp={handleRemoveStamp}
           onPlayAccent={atmosphere.playAccent}
           notebookSummary={notebookSummary}
+          isFavourite={favouriteIds.has(selectedBook.id)}
+          onToggleFavourite={handleToggleFavourite}
         />
       )}
 
@@ -366,6 +428,7 @@ export function LibraryPage() {
             book={formState.mode === 'edit' ? formState.book : null}
             categories={categories}
             tags={tags}
+            defaultStatus={personalization.preferences?.reading_preferences.default_status as ReadingStatus | undefined}
             onSubmit={handleSubmitBook}
             onCancel={() => setFormState(null)}
           />
@@ -407,6 +470,31 @@ export function LibraryPage() {
       </AnimatePresence>
 
       <AnimatePresence>
+        {isUnifiedSearchOpen && (
+          <UnifiedSearchPanel
+            key="unified-search"
+            onClose={() => setIsUnifiedSearchOpen(false)}
+            onOpenResult={(result) => void handleOpenSearchResult(result)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isPersonalizationOpen && (
+          <PersonalizationDialog
+            key="personalization"
+            books={books}
+            preferences={personalization.preferences}
+            atmosphereSettings={atmosphere.settings}
+            onApplyAtmosphere={handleApplySavedAtmosphere}
+            onToggleFavourite={handleToggleFavourite}
+            onChanged={personalization.update}
+            onClose={() => setIsPersonalizationOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
         {isConflictsOpen && (
           <ConflictDialog
             key="conflicts"
@@ -428,6 +516,9 @@ export function LibraryPage() {
             onDeleteBook={deleteBook}
             onOpenBook={handleOpenFromLibrarian}
             onBookShelved={handleLibrarianBookShelved}
+            personalization={personalization.preferences}
+            onPersonalizationChanged={personalization.update}
+            onOpenSearchResult={(result) => void handleOpenSearchResult(result)}
           />
         )}
       </AnimatePresence>

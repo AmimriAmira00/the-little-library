@@ -1,5 +1,7 @@
+import type { AssistantOrganizeResponse, RecommendationItem } from '../../types/ai';
 import type { Book } from '../../types/book';
 import type { CatalogEdition, CatalogSearchResponse } from '../../types/catalog';
+import type { UnifiedSearchResult } from '../../types/search';
 
 export type LibrarianMood = 'idle' | 'greeting' | 'thinking' | 'searching' | 'happy' | 'confirming';
 
@@ -21,6 +23,10 @@ export type MessageKind =
   | 'confirm_edition'
   | 'confirm_delete'
   | 'duplicate'
+  | 'search_results'
+  | 'recommendations'
+  | 'categories'
+  | 'organize'
   | 'error';
 
 export interface ChatMessage {
@@ -34,6 +40,13 @@ export interface ChatMessage {
   book?: Book;
   action?: 'open' | 'delete';
   retryQuery?: string;
+  /** V7: assistant replies display whether an external AI model interpreted them. */
+  source?: 'ai' | 'builtin';
+  searchResults?: UnifiedSearchResult[];
+  recommendations?: RecommendationItem[];
+  categoryItems?: string[];
+  organizeSuggestions?: AssistantOrganizeResponse['suggestions'];
+  recommendationLabel?: string;
 }
 
 export const QUICK_ACTIONS = [
@@ -42,6 +55,13 @@ export const QUICK_ACTIONS = [
   'Show me a book I already have',
   'I want to delete a book',
   'Cancel',
+] as const;
+
+export const ASSISTANT_ACTIONS = [
+  'What am I currently reading?',
+  'Recommend something for me',
+  'Find notes about memory',
+  'Help me organize my collection',
 ] as const;
 
 let messageCounter = 0;

@@ -14,6 +14,8 @@ export interface AddBookFormProps {
   categories?: CategoryOption[];
   /** Reusable tags from the collection vocabulary. */
   tags?: TagOption[];
+  /** Personal default shelf for newly added books (Version 7). */
+  defaultStatus?: ReadingStatus;
   /**
    * Saves the book. `coverFile` is an image the reader chose to upload; the
    * caller uploads it and puts the resulting address in `cover_image_url`.
@@ -54,7 +56,7 @@ interface TextFieldOptions {
 export const COVER_UPLOAD_MAX_BYTES = 2 * 1024 * 1024;
 const COVER_UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
-function initialValues(book?: Book | null): FormValues {
+function initialValues(book?: Book | null, defaultStatus: ReadingStatus = 'unread'): FormValues {
   return {
     title: book?.title ?? '',
     subtitle: book?.subtitle ?? '',
@@ -65,7 +67,7 @@ function initialValues(book?: Book | null): FormValues {
     publication_date: book?.publication_date ?? '',
     language: book?.language ?? '',
     genre: book?.genre ?? '',
-    reading_status: book?.reading_status ?? 'unread',
+    reading_status: book?.reading_status ?? defaultStatus,
     categories: book?.categories ?? [],
     tags: book?.tags ?? [],
   };
@@ -90,7 +92,14 @@ function toFieldErrors(errors: FieldError[]): FieldErrors {
  * The add / edit form. Alongside the librarian, this is how books enter the library; the
  * librarian takes over in Version 2. Validation uses the same rules as the API.
  */
-export function AddBookForm({ book = null, categories = [], tags = [], onSubmit, onCancel }: AddBookFormProps) {
+export function AddBookForm({
+  book = null,
+  categories = [],
+  tags = [],
+  defaultStatus = 'unread',
+  onSubmit,
+  onCancel,
+}: AddBookFormProps) {
   const isEditing = book !== null;
   const existingCover = book?.cover_image_url ?? '';
   const existingIsUpload = existingCover.startsWith('/');
@@ -98,7 +107,7 @@ export function AddBookForm({ book = null, categories = [], tags = [], onSubmit,
   const formRef = useRef<HTMLFormElement>(null);
   const objectUrlRef = useRef<string | null>(null);
 
-  const [values, setValues] = useState<FormValues>(() => initialValues(book));
+  const [values, setValues] = useState<FormValues>(() => initialValues(book, defaultStatus));
   const [coverMode, setCoverMode] = useState<CoverMode>(existingIsUpload ? 'upload' : 'url');
   const [coverUrl, setCoverUrl] = useState(existingIsUpload ? '' : existingCover);
   const [keptUpload, setKeptUpload] = useState<string | null>(existingIsUpload ? existingCover : null);

@@ -385,7 +385,7 @@ describe('the library', () => {
     expect(within(read).getByRole('button', { name: 'Jane Eyre by Charlotte Brontë. Read.' })).toBeTruthy();
     expect(within(unread).queryByRole('button', { name: /Jane Eyre/ })).toBeNull();
 
-    expect(calls[0]).toMatchObject({ method: 'GET', path: '/api/books' });
+    expect(calls).toEqual(expect.arrayContaining([expect.objectContaining({ method: 'GET', path: '/api/books' })]));
     const overview = screen.getByRole('heading', { name: 'The Little Library' });
     expect(overview).toBeTruthy();
     expect(document.querySelector('.overview__total dd')?.textContent).toBe('3');

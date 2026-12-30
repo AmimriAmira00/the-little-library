@@ -29,6 +29,13 @@ import * as preferencesRoute from '@/app/api/preferences/route';
 import * as authSessionRoute from '@/app/api/auth/session/route';
 import * as authLoginRoute from '@/app/api/auth/login/route';
 import * as authLogoutRoute from '@/app/api/auth/logout/route';
+import * as searchRoute from '@/app/api/search/route';
+import * as aiProvidersRoute from '@/app/api/ai/providers/route';
+import * as aiInterpretRoute from '@/app/api/ai/interpret/route';
+import * as assistantRecommendationsRoute from '@/app/api/assistant/recommendations/route';
+import * as assistantCategoriesRoute from '@/app/api/assistant/suggest-categories/route';
+import * as assistantOrganizeRoute from '@/app/api/assistant/organize/route';
+import * as personalizationRoute from '@/app/api/personalization/route';
 
 const ORIGIN = 'http://library.test';
 
@@ -156,6 +163,24 @@ export async function callApi(
     }
   }
 
+  if (resource === 'search' && rest.length === 0 && method === 'GET') return searchRoute.GET(request);
+  if (resource === 'ai') {
+    if (rest.length === 1 && rest[0] === 'providers' && method === 'GET') return aiProvidersRoute.GET(request);
+    if (rest.length === 1 && rest[0] === 'interpret' && method === 'POST') return aiInterpretRoute.POST(request);
+  }
+  if (resource === 'assistant') {
+    if (rest.length === 1 && rest[0] === 'recommendations' && method === 'GET') {
+      return assistantRecommendationsRoute.GET(request);
+    }
+    if (rest.length === 1 && rest[0] === 'suggest-categories' && method === 'GET') {
+      return assistantCategoriesRoute.GET(request);
+    }
+    if (rest.length === 1 && rest[0] === 'organize' && method === 'GET') return assistantOrganizeRoute.GET(request);
+  }
+  if (resource === 'personalization' && rest.length === 0) {
+    if (method === 'GET') return personalizationRoute.GET(request);
+    if (method === 'PUT') return personalizationRoute.PUT(request);
+  }
   if (resource === 'history' && rest.length === 0 && method === 'GET') return historyRoute.GET(request);
   if (resource === 'stats' && rest.length === 0 && method === 'GET') return statsRoute.GET(request);
 

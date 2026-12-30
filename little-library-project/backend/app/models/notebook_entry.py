@@ -19,6 +19,18 @@ class NotebookEntry(Base):
         CheckConstraint("char_length(btrim(title)) > 0", name="ck_notebook_entry_title_not_blank"),
         Index("ix_notebook_entries_book_id", "book_id"),
         Index("ix_notebook_entries_book_type", "book_id", "entry_type"),
+        Index(
+            "ix_notebook_entries_title_trgm",
+            "title",
+            postgresql_using="gin",
+            postgresql_ops={"title": "gin_trgm_ops"},
+        ),
+        Index(
+            "ix_notebook_entries_content_trgm",
+            "content",
+            postgresql_using="gin",
+            postgresql_ops={"content": "gin_trgm_ops"},
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(

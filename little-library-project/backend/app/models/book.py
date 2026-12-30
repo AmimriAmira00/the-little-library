@@ -35,6 +35,9 @@ class Book(Base):
             name="reading_percentage_valid",
         ),
         Index("ix_books_reading_status", "reading_status"),
+        Index("ix_books_title_trgm", "title", postgresql_using="gin", postgresql_ops={"title": "gin_trgm_ops"}),
+        Index("ix_books_author_trgm", "author", postgresql_using="gin", postgresql_ops={"author": "gin_trgm_ops"}),
+        Index("ix_books_description_trgm", "description", postgresql_using="gin", postgresql_ops={"description": "gin_trgm_ops"}),
         Index(
             "uq_books_source_identity",
             "source_provider",

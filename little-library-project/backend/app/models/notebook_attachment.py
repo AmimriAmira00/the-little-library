@@ -15,6 +15,12 @@ class NotebookAttachment(Base):
     __table_args__ = (
         Index("ix_notebook_attachments_entry_id", "entry_id"),
         Index("ix_notebook_attachments_book_id", "book_id"),
+        Index(
+            "ix_notebook_attachments_filename_trgm",
+            "filename",
+            postgresql_using="gin",
+            postgresql_ops={"filename": "gin_trgm_ops"},
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(

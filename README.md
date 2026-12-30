@@ -1,22 +1,25 @@
-# The Little Library — Version 6
+# The Little Library — Version 7 (Final)
 
 A personal digital library that looks and behaves like an old walnut bookcase. Books stand on the
 shelves spine-out, sorted by reading status; picking one up slides it off the shelf, shows its cover,
 lets you turn it around to read the back, and lets you move it to another shelf.
 
-Version 2 adds **Miss Beatrice Wren**, a pixel-art librarian at her desk inside the library, and a
-complete automated book-management workflow built on Google Books and Open Library. She finds
-matching editions, shows their covers and catalogue details, asks which one you mean and for
-explicit confirmation before shelving or deleting, stores the chosen cover and provenance, prevents
-duplicates, and animates the new volume onto the Unread shelf. Everything is rule-based: **no AI
-model or paid API is required**, and all database operations go through the validated REST API.
+**Version 7 completes the project.** It adds an optional AI-assisted librarian with strict safety
+boundaries, unified search across the whole collection and all notebooks, personal reading assistance,
+and personalization — while preserving all V1–V6 features. Basic book management remains completely
+rule-based and works without AI, without an API key, and offline.
 
-Version 3 adds a **persistent personal notebook for every book**, opened from the book detail view.
-It looks like a vintage journal on both desktop and mobile: rich text notes (TipTap), quotes, ideas,
-syntax-highlighted code snippets that are never executed, image previews, and original PNG, JPEG,
-WebP or TXT attachments. Entries carry categories and tags and can be filtered and searched within
-that book. Unsaved writing is protected with a local draft and explicit discard/save prompts, and
-deleting a book never silently destroys its notebook.
+## What's inside
+
+| Version | Feature |
+| --- | --- |
+| V1 | Walnut bookcase, spine-out shelves, 3D book detail, hand-entered books |
+| V2 | **Miss Beatrice Wren**, pixel-art librarian; Google Books / Open Library edition search, disambiguation, explicit confirmation, duplicate prevention, cover + provenance |
+| V3 | Per-book personal notebook: rich notes, quotes, ideas, syntax-highlighted code (never executed), image/TXT attachments, local drafts, deletion guard |
+| V4 | Reading management: four manual-only statuses, wax stamps (including favourites), progress, history, statistics, shared categories and tags |
+| V5 | Atmosphere and immersion: four atmospheric themes, optional Web Audio accents (off by default), reduced-motion and mobile guards |
+| V6 | Installable PWA, offline IndexedDB cache + idempotent outbox, optimistic-concurrency sync, validated ZIP backup/restore, optional single-owner authentication |
+| **V7** | **Optional AI providers, safe read-only tool proposals, unified search (`pg_trgm`), real-collection recommendations, personalization** |
 
 ## Read this first: there are two ways to run it
 
@@ -33,19 +36,27 @@ application, so the repository contains both:
 | Tests | pytest (`backend/tests/`) | Vitest (`tests/`) |
 
 Both stacks render the **same React application** and expose the **same REST contract** on the same
-PostgreSQL tables, including all Version 2 catalogue and Version 3 notebook endpoints, so the UI
-does not know which one it is talking to. The cost is that the API exists twice. Decide which one you are keeping later:
+PostgreSQL tables, including all V1–V7 endpoints, so the UI does not know which one it is talking to.
+The cost is that the API exists twice. Decide which one you are keeping later:
 
 - **Leaving the platform:** delete `src/`, `tests/api`, `tests/integration`, `drizzle.config.json`,
   `next.config.ts` and the Next/Drizzle packages. What remains is the stack as specified.
 - **Staying on the platform:** `backend/` and `frontend/vite.config.mts` cannot run in the hosted
   preview and can be deleted; the UI in `frontend/src/` stays.
 
+Full guides: [`docs/INSTALLATION.md`](docs/INSTALLATION.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
+[`docs/API.md`](docs/API.md), [`docs/DATABASE.md`](docs/DATABASE.md),
+[`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md), [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md),
+[`docs/BACKUP_RESTORE.md`](docs/BACKUP_RESTORE.md), [`docs/TESTING.md`](docs/TESTING.md),
+[`docs/LIMITATIONS.md`](docs/LIMITATIONS.md), and version completion notes
+[`V3`](docs/V3_COMPLETION.md), [`V4`](docs/V4_COMPLETION.md), [`V5`](docs/V5_COMPLETION.md),
+[`V6`](docs/V6_COMPLETION.md), [`V7`](docs/V7_COMPLETION.md).
+
 ## Prerequisites (Windows)
 
-- Node.js 22 LTS (built and tested on 22; Vite 8 needs at least 20.19)
-- Python 3.11 or newer (only for the FastAPI stack; tested on 3.11)
-- Docker Desktop (for PostgreSQL)
+- Node.js 22 LTS
+- Python 3.11 or newer (only for the FastAPI stack; tested on 3.12)
+- Docker Desktop (for PostgreSQL 16)
 
 All commands below are for **PowerShell**, run from the repository root unless stated otherwise.
 
@@ -55,13 +66,16 @@ All commands below are for **PowerShell**, run from the repository root unless s
 Copy-Item .env.example .env
 docker compose up -d
 npm install
+cd backend
+python -m alembic upgrade head
+cd ..
 ```
 
-`docker compose up -d` starts PostgreSQL 16 on port 5432 with a `little_library` database. The
-defaults in `.env.example` match `docker-compose.yml`; see the comments in that file for every variable.
-Version 2 adds an optional `GOOGLE_BOOKS_API_KEY` for higher Google Books rate limits; Open Library
-needs no key. Version 3 adds an optional `NOTEBOOK_STORAGE_DIR` for the directory holding original
-notebook attachments (default `data/notebook-uploads`).
+`docker compose up -d` starts PostgreSQL 16 on port 5432 with a `little_library` database.
+`alembic upgrade head` applies migrations `0001`–`0007`, including the Version 7 `pg_trgm` GIN
+indexes for unified search. **Use one schema tool per database** (`alembic upgrade head` *or*
+`npx drizzle-kit push`), never both on the same database. Optional demo data:
+`python -m scripts.seed` (FastAPI) or `npx tsx scripts/seed.ts` (Next.js).
 
 ## 2a. Run the requested stack (FastAPI + Vite)
 
@@ -73,13 +87,8 @@ py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 alembic upgrade head
-python -m scripts.seed
 uvicorn app.main:app --reload --port 8000
 ```
-
-If PowerShell refuses to run the activation script, run
-`Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` first. `python -m scripts.seed` is
-optional: it adds 27 sample books when the library is empty.
 
 Frontend — second terminal, repository root:
 
@@ -89,224 +98,165 @@ npx vite --config frontend/vite.config.mts
 
 Open <http://localhost:5173>. The Vite dev server forwards `/api` to FastAPI on port 8000.
 Interactive API documentation is at <http://localhost:8000/api/docs>.
-
-Production build of the frontend: `npx vite build --config frontend/vite.config.mts` (output in
-`frontend/dist`).
+Production frontend build: `npx vite build --config frontend/vite.config.mts` → `frontend/dist`.
 
 ## 2b. Run the hosted-preview stack (Next.js)
 
 ```powershell
-npx drizzle-kit push --dialect=postgresql --schema=./src/db/schema.ts --url=postgresql://postgres:postgres@localhost:5432/little_library
-npx tsx scripts/seed.ts
 npm run dev
 ```
 
-Open <http://localhost:3000>. Skip the `drizzle-kit push` line if you already ran
-`alembic upgrade head` on the same database: **use one schema tool per database**, since both create
-the same tables. (`drizzle.config.json` is the hosting platform's own configuration and points at its
-database, which is why the URL is passed explicitly here.)
+Open <http://localhost:3000>. Production: `npm run build` then `npm run start`.
 
 ## 3. Tests
 
 ```powershell
-# Backend (FastAPI): pytest against a real PostgreSQL database
-cd backend
-.\.venv\Scripts\Activate.ps1
-pytest
-cd ..
-
-# Frontend and Next.js API: Vitest
 npm run typecheck
 npx vitest run
+cd backend; python -m pytest -q; cd ..
 ```
 
-- `pytest` creates and uses a separate database named after yours with `_test` appended
-  (`little_library_test`), rebuilt from the Alembic migrations on every run. It refuses to run against
-  a database whose name does not end in `_test`.
-- `npx vitest run` covers the UI (jsdom), librarian intents, the Next.js API and a UI → API →
-  PostgreSQL integration test. The database-backed suites use the database in `DATABASE_URL`, which
-  must already have the tables (from either schema tool). They only create and delete their own
-  uniquely named rows.
-- `node scripts/api-smoke.mjs http://localhost:8000` (or `:3000`) checks the core book REST contract
-  of a running server over HTTP.
+- `pytest` rebuilds a separate `little_library_test` database from Alembic migrations on every run
+  and refuses to run against a database whose name does not end in `_test`.
+- `npx vitest run` covers the UI (jsdom), librarian safety and tool isolation, offline search,
+  Next.js API V1–V7, V6 sync/security/backup, and UI → API → PostgreSQL integration.
+- Details and the production smoke check are in [`docs/TESTING.md`](docs/TESTING.md).
 
 ## Talking to the librarian
 
 Click **Talk to the Librarian** in the header. Miss Beatrice Wren stays inside the library alongside
-the shelves; her desk shows her animated pixel-art sprite (idle, greeting, thinking, searching,
-happy, confirming), a dialogue bubble, quick actions, a conversation log with loading states, and a
-message box. Try:
+the shelves, with quick actions, a conversation log and assistant chips. Try:
 
 - `I want to add a book.` → `Find The Picture of Dorian Gray` (or give a title directly)
-- `Show me a book I already have.`
+- `Show me a book I already have.` / `What am I currently reading?`
+- `Find books about memory.` / `Help me organize my collection.`
+- `Find notes I wrote about time.` / `Find quotes about rain.` / `Recommend something for me.`
 - `I want to delete a book.` → `Jane Eyre` (or `Delete Dracula`)
 - `Cancel` (or `Cancel the current operation.`) at any point
 
-She never adds or removes a book without your explicit choice and confirmation. If several editions
-match, she shows their covers and facts (publisher, date, ISBN, language, categories, description
-when available) and asks which one you meant; if a similar title or an already-shelved edition is
-found, she asks which entry or offers to open the existing one. Missing provider information stays
-blank rather than being invented. If a book has a notebook, she warns before deleting it and sends
-you to the book detail view rather than destroying notes silently.
+**Safety invariants:** she never adds or removes a book without your explicit choice and
+confirmation. If several editions match, she shows their covers and facts and asks which one you
+meant; if a similar or already-shelved edition exists, she asks which entry or offers to open it.
+Missing provider information stays blank rather than being invented. Deleting a book with a notebook
+warns with entry/attachment counts and requires explicit confirmation.
+
+### Optional AI assistant (Version 7)
+
+The built-in librarian is deterministic and works offline with no key. To connect a model:
+
+1. Set `AI_OPENAI_API_KEY` (with optional `AI_OPENAI_BASE_URL` / `AI_OPENAI_MODELS`) or
+   `AI_ANTHROPIC_API_KEY` (with optional `AI_ANTHROPIC_MODELS`) in the **server environment** only,
+   and restart the API host.
+2. In the app, open **Personalize → Optional AI assistant** (or the librarian desk's provider panel),
+   choose the provider/model and enable AI interpretation.
+3. The provider only interprets wording into a whitelisted **read-only** tool proposal
+   (`find_book`, `find_local_books`, `show_reading`, `search_notes`, `recommend`, `related`,
+   `suggest_categories`, `organize`, `delete_book_request`). Conversation and tool execution are
+   separate modules; all real reads and writes go through the validated backend services. If the
+   provider fails, the app falls back to the built-in interpreter with an honest notice.
+   Secrets are never written to the database or sent to the browser.
+
+### Unified search and personalization (Version 7)
+
+- **Search everything** searches books, authors, descriptions, categories, tags, notebook notes,
+  quotes, code snippets and attachment filenames via PostgreSQL `ILIKE` + `pg_trgm` GIN indexes
+  (no vector database). Every result links to its real book and notebook entry; offline uses a
+  local IndexedDB snapshot.
+- **Personalize** offers ★ Favourites (canonical wax stamps), custom shelf order, saved atmosphere
+  scenes, annual reading goal / default shelf, a custom librarian greeting, and AI provider settings.
+- **Recommendations** are computed only from real collection records and are always labelled
+  *“Suggestion based on your collection — not a catalogue record.”*
 
 ## Keeping a notebook
 
-Open any book and choose **Open notebook**. Each book has its own journal, with a sidebar for
-filtering by type (All notes, Notes, Quotes, Ideas, Code, Images, Other attachments), category, tag
-or search text, and a reading/writing pane on the right (stacked on small screens).
+Open any book and choose **Open notebook**. Each book has its own vintage-paper journal with a
+sidebar for filtering by type (All notes, Notes, Quotes, Ideas, Code, Images, Other attachments),
+category, tag or search text, and a writing pane on the right (stacked on small screens).
 
-- **Notes / quotes / ideas** use a TipTap rich-text editor with headings, bold, italic, bulleted and
-  numbered lists, quotations and code blocks. Stored HTML is sanitized on both the server and the
-  client; **Copy content** copies the plain text.
-- **Code snippets** have a language picker, live syntax highlighting and verbatim copy-to-clipboard.
-  Saved code is displayed as inert highlighted text and is never executed.
-- **Attachments**: save an entry first, then attach PNG, JPEG, WebP or TXT originals up to 10 MB.
-  File types are checked from their bytes; images show a preview and every file has **Open original**
-  and **Download** links plus **Remove**.
-- **Categories and tags** are free text with autocomplete/filter options built from the book's
-  existing entries.
-- **Unsaved writing** is kept in the browser's `localStorage` per book and can be restored after a
-  reload. Closing or switching away from an unsaved entry asks whether to discard, save & continue,
-  or keep writing.
-- **Deletion protection**: deleting an entry states that the book itself stays in the library.
-  Deleting a book that has a notebook first shows the number of entries and files that would be
-  lost; the API refuses with HTTP 409 unless explicit confirmation is sent, then removes the book,
-  entries, attachment rows and stored files in one transaction (file cleanup after commit).
+- **Notes / quotes / ideas** use a TipTap rich-text editor; stored HTML is sanitized on both server
+  and client.
+- **Code snippets** have a language picker, syntax highlighting and verbatim copy-to-clipboard;
+  saved code is rendered as inert highlighted text and is **never executed**.
+- **Attachments**: PNG, JPEG, WebP or TXT originals up to 10 MB, validated from their bytes, with
+  preview, open original, download and remove controls.
+- **Unsaved writing** is protected by a per-book `localStorage` draft with explicit discard/save
+  prompts. Deleting an entry states that the book stays; deleting a book with a notebook requires
+  explicit confirmation.
 
-See `docs/V3_COMPLETION.md` for the schema, storage architecture, endpoint list and test results.
+## Offline, backup and authentication (Version 6+)
+
+Install the app (**Install app** in the header; on iOS **Share → Add to Home Screen**). The service
+worker caches the app shell and offline reads while never caching auth, backup, catalogue, health or
+sync endpoints or mutations. Writes made offline are queued in IndexedDB with a stable
+`clientMutationId` → `Idempotency-Key`, and replay with `X-Base-Revision` conflict detection
+(`409 { code: "sync_conflict" }`). **Backup & restore** exports/imports a validated ZIP (database +
+original covers and attachments); restore is destructive and requires explicit confirmation.
+Optional single-owner auth is enabled with `AUTH_ENABLED=true`, `AUTH_PASSWORD_HASH` and
+`SESSION_SECRET` (see [`docs/ENVIRONMENT.md`](docs/ENVIRONMENT.md)).
 
 ## Project structure
 
 ```
 .
-├─ frontend/                    React + TypeScript + CSS + Framer Motion (framework-agnostic)
-│  ├─ index.html                Vite entry
-│  ├─ vite.config.mts
+├─ frontend/                    framework-agnostic React + TypeScript + CSS + Framer Motion
 │  └─ src/
-│     ├─ main.tsx               Vite mount point
-│     ├─ pages/                 LibraryPage — composes the library screen and desk-to-shelf flight
-│     ├─ components/
-│     │  ├─ library/            LibraryLayout, LibraryHeader, BookcaseFrame, Bookshelf, ShelfSection, BookSpine
-│     │  ├─ librarian/          LibrarianSprite, LibrarianDesk (character, dialogue, conversation)
-│     │  ├─ book/               BookDetail, BookCover, BookBackCover, AddBookForm, DeleteConfirmation
-│     │  ├─ notebook/           BookNotebook (journal UI, TipTap editor, code, uploads) (+ tests)
-│     │  └─ ui/                 Modal, LoadingState, ErrorState, StatusSticker, StatusPicker, Ornaments
-│     ├─ features/
-│     │  ├─ books/              validation, shelf grouping, spine appearance, formatting (+ tests)
-│     │  ├─ librarian/          intents, conversation helpers, pixel-art sprite sheet (+ tests)
-│     │  └─ notebook/           shared validation, limits and attachment byte sniffing
-│     ├─ hooks/                 useBooks (+ adoptBook), useLibrarian, useDialogBehavior
-│     ├─ services/              config, httpClient, booksApi, catalogApi, librarianApi, notebookApi
-│     ├─ styles/                tokens, base, library, bookshelf, book-detail, forms, librarian, notebook
-│     └─ types/                 Book, CatalogEdition, NotebookEntry and API contract types
+│     ├─ pages/                 LibraryPage (composition and shelf placement)
+│     ├─ components/            library, librarian, book, notebook, search, personalization,
+│     │                         atmosphere, auth, backup, sync, ui
+│     ├─ features/              pure logic: books, librarian (+ toolProposals/toolExecutor),
+│     │                         notebook, personalization
+│     ├─ hooks/                 useBooks, useLibrarian, useOfflineSync, usePersonalization,
+│     │                         usePwaInstall, useDialogBehavior
+│     ├─ services/              config, httpClient, booksApi, catalogApi, librarianApi,
+│     │                         notebookApi, searchApi, assistantApi
+│     ├─ styles/                tokens, base, library, bookshelf, book-detail, forms,
+│     │                         librarian, notebook, atmosphere, v7
+│     └─ types/                 book, catalog, notebook, reading, shelves, collection, search, ai
 ├─ backend/                     FastAPI + SQLAlchemy + Pydantic + Alembic
-│  ├─ app/
-│  │  ├─ api/                   routes (books, catalog, covers, notebook, uploads, health), router, deps
-│  │  ├─ core/                  settings, error contract, normalization and notebook validation
-│  │  ├─ database/              engine, session, declarative base
-│  │  ├─ models/                Book, CoverImage, NotebookEntry, NotebookAttachment
-│  │  ├─ repositories/          database operations
-│  │  ├─ schemas/               Pydantic request/response models (book, catalog, notebook)
-│  │  ├─ services/              book, cover, catalog_providers, catalog_service, notebook_service
-│  │  └─ storage/               AttachmentStorage abstraction + LocalAttachmentStorage
-│  ├─ alembic/                  migration environment and versions (0001, 0002, 0003)
-│  ├─ scripts/seed.py           optional demo data
-│  ├─ tests/                    pytest suite (including test_catalog.py, test_notebook.py)
-│  └─ requirements.txt
-├─ src/                         Next.js host for the hosted preview
-│  ├─ app/                      layout, page (renders frontend/src), api/ route handlers
-│  ├─ db/                       Drizzle schema and client
-│  └─ server/                   books, covers, catalog, notebook, storage and http helpers
-├─ tests/                       Vitest: api/, integration/, helpers/
-├─ data/
-│  ├─ sample-books.json         demo data shared by both seed scripts
-│  └─ notebook-uploads/         original notebook attachments (override with NOTEBOOK_STORAGE_DIR)
-├─ scripts/                     seed.ts (Next.js host), api-smoke.mjs (HTTP contract check)
-├─ public/                      textures, hall image, favicon (served by both hosts)
-├─ docs/ARCHITECTURE.md
+│  ├─ app/                      api/routes, core, database, models, repositories, schemas,
+│  │                             services (incl. ai_provider, assistant, search,
+│  │                             personalization, backup), storage
+│  ├─ alembic/versions/         0001–0007 (0007 adds pg_trgm GIN search indexes)
+│  └─ tests/                    pytest suite
+├─ src/                         Next.js host: app/page, app/api/**, db/, server/**
+├─ public/                      service worker, PWA manifest + icons, textures, hall image
+├─ tests/                       Vitest: api/, v6/, v7/, integration/, helpers/
+├─ docs/                        final documentation set and V3–V7 completion notes
+├─ data/                        sample-books.json, notebook-uploads/
+├─ scripts/                     seed.ts, api-smoke.mjs, generate-pwa-icons.mjs
 ├─ docker-compose.yml           PostgreSQL
 └─ .env.example
 ```
 
-There is one `package.json`, at the root, used by both the Vite and the Next.js host; `frontend/` has
-no `node_modules` of its own. That keeps a single copy of React in the Next.js build.
+There is one `package.json`, at the root, used by both the Vite and the Next.js host; `frontend/`
+has no `node_modules` of its own. That keeps a single copy of React in the Next.js build.
 
-## API
+## API summary
 
-Both implementations serve the same contract under `/api`:
+Both implementations serve the same REST contract under `/api`. See [`docs/API.md`](docs/API.md)
+for every route, header, error shape and the V7 read-only tool whitelist; key groups are:
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | `/api/health` | Liveness and database connectivity |
-| GET | `/api/books?status=` | List books, optionally by `unread`, `reading` or `read` → `{ items, total }` |
-| POST | `/api/books` | Create a book → 201 |
-| GET | `/api/books/search?q=` | Find local books by title, author or ISBN → `{ items, total }` |
-| GET | `/api/books/{id}` | One book |
-| PUT | `/api/books/{id}` | Replace a book's details |
-| PATCH | `/api/books/{id}/status` | Change the reading status `{ "reading_status": "read" }` |
-| DELETE | `/api/books/{id}` | Remove a book → 204; with notebook content returns 409 `{ detail, notebook_summary }` unless `confirm_notebook_deletion` is explicitly sent |
-| GET | `/api/catalog/search?q=&provider=all\|google_books\|open_library&limit=12` | Search and normalise external catalogues → `{ query, editions, providers, warnings }` |
-| POST | `/api/catalog/import` | Import a chosen `{ edition }` with metadata and cover → 201, or 409 with `duplicate` |
-| POST | `/api/uploads/covers` | Upload a cover image (multipart `file`) → `{ url }` |
-| GET | `/api/uploads/covers/{id}` | Serve an uploaded cover |
-| GET | `/api/books/{id}/notebook?entry_type=&category=&tag=&q=` | List one book's notebook entries → `{ items, total }` |
-| GET | `/api/books/{id}/notebook/summary` | Count entries and attachments → `{ entries, attachments }` |
-| POST | `/api/books/{id}/notebook` | Create an entry → 201 |
-| GET | `/api/books/{id}/notebook/{entryId}` | One entry with its attachments |
-| PUT | `/api/books/{id}/notebook/{entryId}` | Replace an entry |
-| DELETE | `/api/books/{id}/notebook/{entryId}` | Delete an entry (and its attachments) → 204; the book stays |
-| POST | `/api/books/{id}/notebook/{entryId}/attachments` | Upload PNG, JPEG, WebP or TXT (multipart `file`) → 201 attachment |
-| DELETE | `/api/books/{id}/notebook/{entryId}/attachments/{attachmentId}` | Remove an attachment → 204 |
-| GET | `/api/uploads/notebook/{attachmentId}` | Serve an original attachment; `?download=true` forces a download |
+- **Catalogue & librarian:** `/api/health`, `/api/books`, `/api/books/search`, `/api/catalog/search`,
+  `/api/catalog/import`, `/api/uploads/covers`
+- **Notebooks:** `/api/books/{id}/notebook`, `.../summary`, `.../{entryId}`, `.../attachments`,
+  `/api/uploads/notebook/{attachmentId}`
+- **Reading management:** `/api/books/{id}/status`, `.../progress`, `.../stamps`, `/api/categories`,
+  `/api/tags`, `/api/history`, `/api/stats`
+- **Offline & backup:** `/api/sync/state`, `/api/backup/export`, `/api/backup/restore`,
+  `/api/auth/session|login|logout`, `/api/preferences`
+- **Version 7:** `/api/search`, `/api/ai/providers`, `/api/ai/interpret`,
+  `/api/assistant/recommendations`, `/api/assistant/suggest-categories`, `/api/assistant/organize`,
+  `/api/personalization`
 
-Errors always have the shape `{ "detail": "...", "errors": [{ "field": "title", "message": "..." }] }`
-(`errors` only for validation failures, status 422; 409 adds `duplicate` for catalogue imports or
-`notebook_summary` for guarded book deletion; 413 / 415 for oversized or unsupported attachments).
-Provider failures are reported with status 502 when no editions can be returned, or as `warnings`
-when one provider succeeds and the other fails. Details are in `docs/ARCHITECTURE.md`.
+Errors have the shape `{ "detail": "...", "errors": [{ "field": "title", "message": "..." }] }`
+(`errors` only for 422 validation failures; 409 adds `duplicate`, `notebook_summary`,
+`sync_conflict` or `confirmation_required`).
 
 ## Known limitations
 
-- The API is implemented twice (see the top of this file).
-- Authentication is optional and off by default (`AUTH_ENABLED=false`). Enable it with
-  `AUTH_PASSWORD_HASH` and `SESSION_SECRET` before exposing the library beyond localhost.
-- Uploaded covers are stored in PostgreSQL (2 MB limit); notebook attachments are stored as original
-  files under `data/notebook-uploads` (10 MB limit) behind the `AttachmentStorage` interface. Both
-  are local to this machine and are not synchronised between devices.
-- The librarian understands a fixed set of intents and phrases (rule-based, deterministic), not free-form
-  language. A future AI model can be added without changing the structured operations.
-- Google Books' shared unauthenticated quota can return HTTP 429; set `GOOGLE_BOOKS_API_KEY` to raise
-  it. Open Library occasionally responds slowly; both providers time out after 15 seconds with an
-  honest message and a retry button rather than inventing data.
-- Provider descriptions are stored as received (HTML stripped), and may contain source-site markup or
-  encoding artefacts. Missing fields stay empty; nothing is fabricated.
-- Search, filtering and sorting are supported in the collection toolbar (Version 4); there is no
-  server-side pagination beyond the 500-event history and 1000-book sync snapshot limits.
-- Cover images given as web addresses are loaded from the remote site. If one cannot be loaded the
-  cloth-bound cover is shown instead. Nine of the sample books point at covers.openlibrary.org.
-- Notebook categories and tags are free-text fields on each entry, not normalized tables; filtering
-  and search run inside one book's notebook only. Code snippets support a fixed set of languages
-  (plain text, Python, JavaScript, TypeScript, SQL, HTML, CSS, JSON, Bash, Java, C#, C++, Go, Rust,
-  Ruby, PHP, Markdown) with a client-side highlighter and are never executed.
-- Unsaved notebook writing is protected by a browser `localStorage` draft for the current book.
-  Saved notebooks sync across devices through the Version 6 offline engine.
-- The test tools are listed under `dependencies` rather than `devDependencies` in `package.json`,
-  because of how the hosting platform installs packages.
-
-## Versions 4, 5 and 6
-
-- **Version 4 — Reading management:** four manual-only reading statuses (`unread`, `reading`, `read`,
-  `abandoned`), real-record history and statistics, optional progress, custom wax stamps, categories
-  and tags as shared vocabulary. See `docs/V4_COMPLETION.md`.
-- **Version 5 — Atmosphere and immersion:** four atmospheric themes scoped to `--atm-*` variables,
-  optional Web Audio accents (off by default), reduced-motion and mobile guards. See
-  `docs/V5_COMPLETION.md`.
-- **Version 6 — Installable, offline-capable library:** PWA manifest and service worker, IndexedDB
-  snapshot/notebook/blob cache with an idempotent outbox, optimistic-concurrency conflict resolution,
-  validated ZIP backup/restore, optional single-owner authentication, and responsive/touch polish.
-  See `docs/V6_COMPLETION.md` for installation, sync architecture, backup steps and test results.
-
-## Reserved for later versions
-
-Free-form AI librarian features (the current librarian is rule-based and deterministic).
-`docs/ARCHITECTURE.md` describes the foundations and contracts.
+See [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md) for the complete list. In brief: the two API
+implementations must be kept in sync; auth is optional and single-owner only; attachments are local
+to one volume; `/api/sync/state` is a full snapshot (1000-book limit); external AI is opt-in,
+subject to provider availability and only produces read-only proposals; unified search uses trigram
+substring matching rather than embeddings; the native PWA install prompt and physical airplane mode
+are not fully automatable in tests.

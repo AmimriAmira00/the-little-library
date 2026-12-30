@@ -90,7 +90,7 @@ describe('Version 6 security, authentication and idempotency', () => {
     );
     expect(badOrigin.status).toBe(403);
 
-    expect((await callApi('DELETE', `/api/books/${created.id}`, undefined, auth)).status).toBe(204);
+    expect((await callApi('DELETE', `/api/books/${created.id}`, undefined, { ...auth, [CSRF_HEADER]: '1' })).status).toBe(204);
 
     const logout = await callApi('POST', '/api/auth/logout', undefined, { ...auth, [CSRF_HEADER]: '1' });
     expect(logout.status).toBe(200);

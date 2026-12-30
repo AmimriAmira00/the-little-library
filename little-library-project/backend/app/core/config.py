@@ -42,6 +42,12 @@ class Settings(BaseSettings):
     auth_enabled: bool = False
     auth_password_hash: str = ""
     session_secret: str = ""
+    # Optional AI providers (Version 7). Keys stay in the environment only.
+    ai_openai_base_url: str = "https://api.openai.com/v1"
+    ai_openai_api_key: str = ""
+    ai_openai_models: str = "gpt-4o-mini,gpt-4o"
+    ai_anthropic_api_key: str = ""
+    ai_anthropic_models: str = "claude-3-5-haiku-latest"
 
     @field_validator("database_url")
     @classmethod
